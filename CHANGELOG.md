@@ -1,6 +1,34 @@
 # 更新日志
 
+## 1.2.0（2026-12-16）
+
+批次 D（观测 + 工程化）：
+
+- **事件统计（可选）**：`src/lib/stats.js` 写 Cloudflare Analytics Engine，**不占 KV 写额度**。
+  `wrangler.jsonc` 加了 `analytics_engine_datasets` 绑定 `STATS` → `movecar_stats`；
+  没配绑定时 `statsEvent()` 静默跳过（本地 dev / 未开通的部署都不受影响，写失败也不抛）。
+  事件：`register` / `notify_ok` / `notify_fail` / `nudge_ok` / `nudge_fail` / `confirm` / `reject`，
+  blobs = [事件, 场景, 原因码或渠道]，`deliveryReasonCode()` 与给扫码者看的原因码同口径。
+  README 附三条 SQL（日通知量与成功率 / 失败原因分布 / 确认率）。
+- **静态资源缓存策略**（`public/_headers`）：`/vendor/*` 长缓存 + immutable；
+  自己的 `*.js` / `*.css` / `*.html` / `/` 一律 `max-age=0, must-revalidate`
+  （无指纹不能长缓存，Assets 自带 ETag，304 很便宜 —— 宁可多一次 304 也不让用户拿到旧代码）。
+- **CI 加强**：
+  - 覆盖率门槛：`@vitest/coverage-v8` + `vitest.config.js` 的 thresholds
+    （lines/statements/functions ≥ 95%、branches ≥ 85%，只统计 `src/`；当前 98.82% / 89.73% / 99.14% / 98.82%），
+    `npm run test:coverage` 进 `check` job；
+  - 新增独立 `e2e` job：`node scripts/e2e-smoke.mjs` 真起 `wrangler dev`（workerd）+ 本地假 Bark，
+    断言 11 项（健康检查 / 注册 / 通知送达 + 推送里带确认链接 / 状态 pending / 历史 1 条 /
+    自助改称呼并读回 / text/plain 被 415 挡 / 删除数据 / 删除后二维码 404），不发外网；
+  - `.github/dependabot.yml`：npm 依赖每周、GitHub Actions 每月，最多同时开 3 个 PR。
+- 新增 `tests/stats.test.js`（7 条）：无绑定不炸、写点失败不炸、事件序列与 blobs 结构、
+  失败原因码、再提醒记 `nudge_ok`、`deliveryReasonCode` 口径、事件清单。测试 158 → 165。
+- 本地已验证：`npm ci` 通过（193 包）、`vitest --coverage` 过门槛、
+  `wrangler deploy --dry-run` 认到 `env.STATS (movecar_stats) Analytics Engine Dataset`、
+  `node scripts/e2e-smoke.mjs` 11/11 通过。版本 → 1.2.0。
+
 ## 1.1.0（2026-12-16）
+
 
 批次 C（产品功能）：车主自助管理 + 拒绝后二次触达。
 

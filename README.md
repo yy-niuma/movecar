@@ -1,7 +1,7 @@
 # MoveCar · 扫码挪车
 
 [![CI](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml/badge.svg)](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-158%20passed-brightgreen)](tests/)
+[![tests](https://img.shields.io/badge/tests-165%20passed-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 扫车窗上的二维码，就能通知车主挪车。**零服务器、零成本、零账号** —— 不需要手机号，
@@ -10,7 +10,8 @@
 - 后端：单 Worker（ES module）+ Workers Static Assets，前端静态页由同一个 Worker 提供（**同源，无需配 API 域名**）
 - 存储：Cloudflare KV（绑定名 `SCAN_KV`）
 - 推送：Bark（iOS）+ 任意 https Webhook（ntfy / 自建机器人 / 企业微信机器人 …）
-- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，158 条用例 4 秒跑完
+- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，165 条用例 4 秒跑完；覆盖率门槛 lines/statements/functions ≥ 95%、branches ≥ 85%（只统计 `src/`）
+- 端到端冒烟：`scripts/e2e-smoke.mjs` 真起 `wrangler dev`（workerd）+ 本地假 Bark，走完注册 → 通知 → 状态 → 历史 → 自助管理 → 删除，CI 里有独立 `e2e` job
 
 ## 特性
 
@@ -47,7 +48,7 @@
 git clone https://github.com/yy-niuma/movecar.git
 cd movecar
 npm ci
-npm test          # 158 条单测
+npm test          # 165 条单测
 npm run lint      # ESLint
 npm run dev       # 本地起 workerd（KV 是本地模拟的）
 ```
@@ -141,6 +142,51 @@ npx --yes wrangler@4 deploy
 > ⚠️ Cloudflare KV 最终一致、没有原子自增，所以限流是**软限流**：极端并发下可能多放过一两条。
 > 要硬限流得上 Durable Objects（每月最低 $5，破坏「零成本」定位），本项目明确不做。
 
+## 统计（可选，不占 KV 写额度）
+
+`wrangler.jsonc` 里已经绑了 Analytics Engine：`STATS` → dataset `movecar_stats`。
+本地 `wrangler dev` 没有真实 dataset，`statsEvent()` 会静默跳过（业务不受影响）。
+
+写入的点（`src/lib/stats.js`）：
+
+| 字段 | 内容 |
+|---|---|
+| `blobs[0]` | 事件：`register` / `notify_ok` / `notify_fail` / `nudge_ok` / `nudge_fail` / `confirm` / `reject` |
+| `blobs[1]` | 场景（`小区` / `路边` …），没有为空串 |
+| `blobs[2]` | 原因码（`timeout` / `http_500` / `no_channel`）或渠道（`bark` / `bark+webhook`） |
+| `doubles[0]` | `1`（方便 `SUM(double1)` 计数） |
+| `indexes[0]` | 事件名（按事件过滤走索引） |
+
+查法（Workers Analytics Engine 的 SQL API，`POST /accounts/<id>/analytics_engine/sql`）：
+
+```sql
+-- 每天的通知量与成功率
+SELECT toStartOfDay(timestamp) AS day, blob1 AS event, SUM(double1) AS n
+FROM movecar_stats
+WHERE timestamp > NOW() - INTERVAL '7' DAY
+GROUP BY day, event ORDER BY day DESC;
+
+-- 失败原因分布
+SELECT blob3 AS reason, SUM(double1) AS n FROM movecar_stats
+WHERE blob1 = 'notify_fail' AND timestamp > NOW() - INTERVAL '7' DAY
+GROUP BY reason ORDER BY n DESC;
+
+-- 确认率（confirm / (confirm + reject)）
+SELECT SUM(if(blob1 = 'confirm', double1, 0)) / SUM(if(blob1 IN ('confirm','reject'), double1, 0)) AS confirm_rate
+FROM movecar_stats WHERE timestamp > NOW() - INTERVAL '7' DAY;
+```
+
+免费额度：每天 10 万数据点写入、1 万次查询；数据保留 90 天（目前不计费）。
+
+## 静态资源缓存策略
+
+`public/_headers` 分两档：
+
+- `/vendor/*` → `public, max-age=31536000, immutable`（第三方库内容不变，换版本才换文件）
+- `*.js` / `*.css` / `*.html` / `/` → `public, max-age=0, must-revalidate`
+  （自己的资源没有指纹，不能长缓存；Assets 自带 ETag，304 很便宜 —— 宁可多一次 304，
+  也不能发版后让用户拿到旧代码）
+
 ## 通知状态机
 
 ```
@@ -167,10 +213,11 @@ src/
   app.js            路由表 + 地域门禁 + 依赖注入（KV / fetch / 时钟）
   index.js          Worker 入口（未捕获异常统一 500，不吐栈）
   handlers/         register · notify · status · confirm · history · scan · owner
-  lib/              config · kvstore · validate · ratelimit · channels · geocode · ids · http
+  lib/              config · kvstore · validate · ratelimit · channels · geocode · ids · http · stats · memlimit
 public/             静态页（index/register/confirm/qr/print/manage/privacy）+ common.js + i18n.js + style.css + vendor/qrcode.min.js
-tests/              158 条单测（内存 KV + 假 fetch）
+tests/              165 条单测（内存 KV + 假 fetch）
 public/i18n.js      简体 / 繁體 / English 字典 + 文本节点替换（?lang= / localStorage / navigator）
+scripts/e2e-smoke.mjs  端到端冒烟（真 wrangler dev + 本地假 Bark，CI 跑，不发外网）
 docs/               部署手册（deploy.md）
 THIRD-PARTY-LICENSES.md  随前端分发的第三方代码许可（qrcode 1.5.1, MIT）
 ```
@@ -181,7 +228,7 @@ THIRD-PARTY-LICENSES.md  随前端分发的第三方代码许可（qrcode 1.5.1,
 
 1. ~~**车主自助管理**~~ ✅ 已做（`public/manage.html` + `/api/owner/{token}`：改称呼 / 换 Bark Key / 换 Webhook / 增删车牌 / **删除我的数据**）；**静音时段还没做**（要产品决定：挪车是紧急场景，静音可能挡掉真被堵的人）
 2. ~~**拒绝后的二次触达**~~ ✅ 已做（车主拒绝后扫码者可「再提醒一次」，标题带「再次提醒」，每条通知只允许一次且吃 IP 冷却）
-3. **轻量统计**：通知量、确认率、失败率（走 Analytics Engine，不占 KV 写额度）
+3. ~~**轻量统计**~~ ✅ 已做（`src/lib/stats.js` 写 Analytics Engine：`register / notify_ok / notify_fail / nudge_ok / nudge_fail / confirm / reject`，不占 KV 写额度）
 4. ~~**失败原因可见**~~ ✅ 已做（`/api/status` 回 `delivery.reasons` 原因码 + 前端翻成人话）
 5. ~~**繁体 / 英文**~~ ✅ 已做（`public/i18n.js`：简体 / 繁體 / English，覆盖 register + confirm 页）
 6. ~~**可访问性**~~ ✅ 已做（label for / role=status 的 live region / 可见焦点环 / 视图切换后聚焦）

@@ -13,6 +13,12 @@
       "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
     }
   ],
+  "analytics_engine_datasets": [
+    {
+      "binding": "STATS",
+      "dataset": "movecar_stats"
+    }
+  ],
   "vars": {
     "MAX_PER_DAY": "20",
     "NO_LOCATION_DELAY_MS": "30000",

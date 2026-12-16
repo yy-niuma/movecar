@@ -1,4 +1,5 @@
 import { json } from '../lib/http.js';
+import { statsEvent } from '../lib/stats.js';
 
 /**
  * POST /api/confirm/{key}  ·  POST /api/reject/{key}
@@ -19,6 +20,7 @@ export async function handleConfirm(ctx, key) {
     { ...notif, status: 'confirmed', confirmed_at: new Date(nowMs).toISOString() },
     cfg.confirmTtlSeconds,
   );
+  statsEvent(ctx, 'confirm', { scenario: notif.scenario });
   // 刻意**不删** notif_key：删掉之后车主再点一次链接（或刷新确认页）会变成「链接失效」，
   // 而现在可以正常显示「已确认」。幂等由上面的状态判断兜住。
   return json({ ok: true, status: 'confirmed', message: '确认成功' }, 200, ctx);
@@ -37,5 +39,6 @@ export async function handleReject(ctx, key) {
     { ...notif, status: 'rejected', confirmed_at: new Date(nowMs).toISOString() },
     cfg.confirmTtlSeconds,
   );
+  statsEvent(ctx, 'reject', { scenario: notif.scenario });
   return json({ ok: true, status: 'rejected', message: '已拒绝' }, 200, ctx);
 }

@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # 依赖只有 devDependencies（wrangler 走 npx，不在依赖里），但 eslint / vitest 换代时
+  # 也值得知道 —— 每周一次，最多同时开 3 个 PR，避免刷屏。
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore(deps)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore(ci)

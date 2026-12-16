@@ -4,6 +4,7 @@ import { validateNotify, SCENARIO_DEFAULT_URGENCY } from '../lib/validate.js';
 import { checkNotifyAllowed, clientIp, recordNotifyAttempt } from '../lib/ratelimit.js';
 import { deliverNotification } from '../lib/channels.js';
 import { locationLine } from '../lib/geocode.js';
+import { deliveryReasonCode, statsEvent } from '../lib/stats.js';
 
 /** 二维码里的 scan_id → 车主记录（不把 token 交给扫码者）。 */
 async function resolveOwner(ctx, body) {
@@ -46,6 +47,10 @@ async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat,
   );
 
   const status = delivery.ok ? 'pending' : 'failed';
+  statsEvent(ctx, `${isNudge ? 'nudge' : 'notify'}_${delivery.ok ? 'ok' : 'fail'}`, {
+    scenario,
+    reason: delivery.ok ? '' : deliveryReasonCode(delivery.results),
+  });
   if (!delivery.ok) {
     // 失败明细除了落 KV，还打一行结构化日志：Workers Logs 里能直接搜 deliver_fail，
     // 不用先翻 KV 才能知道是超时还是渠道拒收。

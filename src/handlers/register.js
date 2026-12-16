@@ -2,6 +2,7 @@ import { json, readJson } from '../lib/http.js';
 import { validateRegister } from '../lib/validate.js';
 import { genScanId, genToken } from '../lib/ids.js';
 import { checkRegisterAllowed, clientIp, recordRegisterAttempt } from '../lib/ratelimit.js';
+import { statsEvent } from '../lib/stats.js';
 
 /**
  * POST /api/register
@@ -53,6 +54,8 @@ export async function handleRegister(ctx) {
   const channels = [];
   if (bark_key) channels.push('bark');
   if (webhook_url) channels.push('webhook');
+  // 统计（可选绑定）：Analytics Engine 没配就是空操作，不占 KV 写额度
+  statsEvent(ctx, 'register', { reason: channels.join('+') });
 
   return json(
     { token, name, scan_id: scanId, channels, message: '注册成功' },

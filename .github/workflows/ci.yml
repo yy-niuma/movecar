@@ -23,8 +23,20 @@ jobs:
       - name: ESLint
         run: npm run lint
 
-      - name: 单测（内存 KV + 假 fetch，不发外网）
-        run: npm test
+      - name: 单测 + 覆盖率门槛（内存 KV + 假 fetch，不发外网）
+        run: npm run test:coverage
 
       - name: 打包演练（不真的部署）
         run: npm run deploy:dry
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 端到端冒烟（真 wrangler dev + 本地假 Bark，不发外网）
+        run: node scripts/e2e-smoke.mjs

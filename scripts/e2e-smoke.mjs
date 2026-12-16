@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+/**
+ * 端到端冒烟（CI 用）：真起一个 `wrangler dev`（workerd）+ 本地假 Bark 服务，
+ * 跑一遍「健康检查 → 注册 → 通知 → 状态 → 历史 → 自助管理 → 删除」。
+ *
+ * 不发外网：BARK_BASE_URL 指向本地假服务器（127.0.0.1），假服务器只记请求不转发。
+ * 用法：node scripts/e2e-smoke.mjs      （本地/CI 都能跑，失败退出码 1）
+ */
+import { spawn } from 'node:child_process';
+import http from 'node:http';
+
+const DEV_PORT = Number(process.env.E2E_PORT || 8790);
+const BARK_PORT = Number(process.env.E2E_BARK_PORT || 8899);
+const BASE = `http://127.0.0.1:${DEV_PORT}`;
+const barkHits = [];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** 假 Bark：收到什么记什么，永远回 200 {code:200}。 */
+const mock = http.createServer((req, res) => {
+  barkHits.push(req.url || '');
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ code: 200, message: 'success' }));
+});
+
+async function api(method, path, { body, headers = {} } = {}) {
+  const init = { method, headers: { ...headers } };
+  if (body !== undefined) {
+    init.body = typeof body === 'string' ? body : JSON.stringify(body);
+    if (!Object.keys(headers).some((h) => h.toLowerCase() === 'content-type')) {
+      init.headers['Content-Type'] = 'application/json';
+    }
+  }
+  const resp = await fetch(BASE + path, init);
+  const text = await resp.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = text;
+  }
+  return { status: resp.status, data, headers: resp.headers };
+}
+
+async function waitForHealth(timeoutMs = 120_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(`${BASE}/api/health`);
+      if (r.ok) return await r.json();
+    } catch {
+      /* 还没起来 */
+    }
+    await sleep(1000);
+  }
+  throw new Error(`wrangler dev 在 ${timeoutMs}ms 内没有就绪（${BASE}/api/health）`);
+}
+
+const results = [];
+function check(name, ok, extra = '') {
+  results.push({ name, ok });
+  console.log(`${ok ? '✅' : '❌'} ${name}${extra ? ` —— ${extra}` : ''}`);
+  return ok;
+}
+
+async function run() {
+  await new Promise((resolve) => mock.listen(BARK_PORT, '127.0.0.1', resolve));
+
+  const child = spawn(
+    'npx',
+    [
+      '--yes', 'wrangler@4', 'dev',
+      '--port', String(DEV_PORT),
+      '--var', 'GEO_GATE:off',
+      '--var', `BARK_BASE_URL:http://127.0.0.1:${BARK_PORT}`,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CI: '1', NO_COLOR: '1' } },
+  );
+  let log = '';
+  child.stdout.on('data', (d) => { log += d.toString(); });
+  child.stderr.on('data', (d) => { log += d.toString(); });
+
+  try {
+    const health = await waitForHealth();
+    check('健康检查 /api/health', health.ok === true, `version=${health.version}`);
+
+    const reg = await api('POST', '/api/register', {
+      body: { name: '端到端测试', bark_key: 'barkE2E123456', license_plates: ['粤B12345'] },
+    });
+    check('注册 200 且给 token / scan_id', reg.status === 200 && !!reg.data.token && !!reg.data.scan_id);
+    const { token, scan_id: scanId } = reg.data || {};
+
+    const sent = await api('POST', '/api/notify', {
+      body: { scan_id: scanId, scenario: '小区', user_lat: 22.5, user_lon: 114.0 },
+    });
+    check('通知 200 且推送成功', sent.status === 200 && sent.data.success === true, sent.data.message);
+
+    const hit = barkHits.map(decodeURIComponent).find((u) => u.includes('/confirm?key='));
+    check('假 Bark 收到推送，且带确认链接', barkHits.length > 0 && !!hit, `hits=${barkHits.length}`);
+
+    const st = await api('GET', `/api/status/${sent.data.pending_id}`);
+    check('GET 状态是 pending（纯读，不再外呼）', st.status === 200 && st.data.status === 'pending');
+
+    const hist = await api('GET', `/api/history/${token}`);
+    check('历史里有 1 条', hist.status === 200 && hist.data.length === 1);
+
+    const upd = await api('POST', `/api/owner/${token}`, { body: { name: '改名成功' } });
+    check('自助管理改称呼', upd.status === 200 && upd.data.name === '改名成功');
+
+    const got = await api('GET', `/api/owner/${token}`);
+    check('读回配置是新称呼 + scan_id 一致', got.status === 200 && got.data.name === '改名成功' && got.data.scan_id === scanId);
+
+    const plain = await api('POST', '/api/register', {
+      body: JSON.stringify({ name: 'x', bark_key: 'barkPlain12345', license_plates: ['粤B12345'] }),
+      headers: { 'Content-Type': 'text/plain' },
+    });
+    check('跨站简单请求（text/plain）被 415 挡下', plain.status === 415);
+
+    const del = await api('POST', `/api/owner/${token}/delete`, { body: { confirm: true } });
+    check('删除我的数据 200', del.status === 200 && del.data.ok === true);
+
+    const gone = await api('GET', `/api/scan/${scanId}`);
+    check('删除后二维码 404', gone.status === 404);
+  } finally {
+    try { child.kill('SIGTERM'); } catch { /* ignore */ }
+    await sleep(500);
+    try { child.kill('SIGKILL'); } catch { /* ignore */ }
+    mock.close();
+  }
+
+  const failed = results.filter((r) => !r.ok);
+  if (failed.length) {
+    console.error(`\n${failed.length} 项失败：${failed.map((f) => f.name).join('、')}`);
+    if (log) console.error('\n--- wrangler dev 输出（尾部）---\n' + log.slice(-4000));
+    process.exitCode = 1;
+  } else {
+    console.log(`\n端到端冒烟 ${results.length}/${results.length} 项通过`);
+  }
+}
+
+run().catch((err) => {
+  console.error('冒烟脚本自身出错：', err);
+  process.exitCode = 1;
+  try { mock.close(); } catch { /* ignore */ }
+});

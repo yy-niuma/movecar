@@ -43,4 +43,14 @@ export default [
     },
     rules: { ...commonRules, 'no-unused-vars': 'off', 'no-empty': 'off' },
   },
+  {
+    // CI 冒烟脚本跑在 Node 里（spawn wrangler dev + 本地假 Bark 服务）
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+    rules: commonRules,
+  },
 ];
