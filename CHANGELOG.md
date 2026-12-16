@@ -1,5 +1,15 @@
 # 更新日志
 
+## 1.0.2（2026-12-16）
+
+少写一个 KV 键（免费额度 1000 写/天）：
+
+- 车主当天已送达次数不再单独记 `rate:<token>:<日期>` 键，改成直接数 `history:<token>`
+  里当天 `success=1` 的条数（每次投递本来就要写 history）。一次带定位的通知
+  从 6 次 KV 写降到 5 次（`notif:` / `notif_key:` / `history:` / `rl:hour:` / `rl:cd:`）。
+  副作用写明：history 只留 50 条 ⇒ 日额度实际以 50 为上限（默认 20 不受影响）。
+- `recordNotifyAttempt` 不再需要 `delivered` 参数；`KEYS.rate` / `getDailyCount` / `incrDailyCount` 删除。
+
 ## 1.0.1（2026-12-16）
 
 一轮安全与额度加固（单测 81 → 95 条，新增 ratelimit / geocode 两个测试文件）：

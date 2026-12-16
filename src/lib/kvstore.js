@@ -8,7 +8,6 @@
  *   scan:<scanId>                  —— 二维码 → 车主
  *   notif:<id>                     —— 通知记录（带 TTL）
  *   notif_key:<confirmKey>         —— 确认 key → 通知 id
- *   rate:<token>:<YYYY-MM-DD>      —— 车主当天已送达次数
  *   rl:hour:<ip>:<YYYY-MM-DDTHH>   —— 请求方 IP 每小时的发送次数
  *   rl:cd:<ip>:<token>             —— 请求方对同一车主的冷却截止时间
  *   rl:reg:<ip>:<hour>             —— 每个 IP 每小时的注册次数（注册限流）
@@ -22,7 +21,6 @@ export const KEYS = {
   scan: (scanId) => `scan:${scanId}`,
   notif: (id) => `notif:${id}`,
   notifKey: (key) => `notif_key:${key}`,
-  rate: (token, day) => `rate:${token}:${day}`,
   hourly: (ip, hour) => `rl:hour:${ip}:${hour}`,
   cooldown: (ip, token) => `rl:cd:${ip}:${token}`,
   bucket: (bucket, ip, hour) => `rl:${bucket}:${ip}:${hour}`,
@@ -120,21 +118,13 @@ export class KVStore {
     await this.kv.put(KEYS.notifKey(confirmKey), String(id), ttlOption(ttlSeconds));
   }
 
+  /** 当天已送达条数 —— 直接数 history（省掉一个 rate: 计数键的每次写入）。 */
+  async countDeliveredSince(token, sinceMs) {
+    const list = await this.getHistory(token);
+    return list.filter((e) => e.success === 1 && Date.parse(e.pushed_at) >= sinceMs).length;
+  }
+
   // ── 计数与限流 ─────────────────────────────────────
-  async getDailyCount(token, day) {
-    const val = await this.kv.get(KEYS.rate(token, day));
-    return val ? Number.parseInt(val, 10) || 0 : 0;
-  }
-
-  async incrDailyCount(token, day) {
-    const key = KEYS.rate(token, day);
-    const val = await this.kv.get(key);
-    const next = (val ? Number.parseInt(val, 10) || 0 : 0) + 1;
-    // 48h TTL：跨天后自然过期，不用清理任务
-    await this.kv.put(key, String(next), ttlOption(48 * 3600));
-    return next;
-  }
-
   async getHourlyCount(ip, hour) {
     const val = await this.kv.get(KEYS.hourly(ip, hour));
     return val ? Number.parseInt(val, 10) || 0 : 0;

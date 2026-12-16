@@ -118,10 +118,12 @@ npx --yes wrangler@4 deploy
 | `scan:{scanId}` | `{scan_id, owner_token, active, created_at}` | 无 |
 | `notif:{id}` | 通知 JSON（状态机 + 投递结果）| 默认 7 天 |
 | `notif_key:{confirmKey}` | 通知 id | 默认 7 天 |
-| `rate:{token}:{YYYY-MM-DD}` | 当天已送达次数 | 48 小时 |
 | `rl:hour:{ip}:{YYYY-MM-DDTHH}` | 该 IP 本小时尝试次数 | 2 小时 |
 | `rl:cd:{ip}:{token}` | 冷却截止时间（epoch 毫秒）| 冷却时长 + 60 秒 |
 | `history:{token}` | 最近 50 条通知摘要 | 无 |
+
+> 车主「当天已送达次数」不单独存键：直接数 `history:<token>` 里当天 `success=1` 的条数
+> （每次投递本来就会写 history）。副作用是历史只留 50 条 ⇒ 日额度实际以 50 为上限。
 
 > ⚠️ Cloudflare KV 最终一致、没有原子自增，所以限流是**软限流**：极端并发下可能多放过一两条。
 > 要硬限流得上 Durable Objects（每月最低 $5，破坏「零成本」定位），本项目明确不做。

@@ -1,7 +1,7 @@
 import { json, readJson } from '../lib/http.js';
 import { genConfirmKey } from '../lib/ids.js';
 import { validateNotify, SCENARIO_DEFAULT_URGENCY } from '../lib/validate.js';
-import { checkNotifyAllowed, clientIp, dayKey, recordNotifyAttempt } from '../lib/ratelimit.js';
+import { checkNotifyAllowed, clientIp, recordNotifyAttempt } from '../lib/ratelimit.js';
 import { deliverNotification } from '../lib/channels.js';
 import { locationLine } from '../lib/geocode.js';
 
@@ -76,7 +76,7 @@ async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat,
 
 /** 延迟流程：倒计时结束后由前端 POST {pending_id} 触发（GET 保持纯读）。 */
 async function releaseDelayed(ctx, pendingId, body) {
-  const { cfg, store, nowMs } = ctx;
+  const { store, nowMs } = ctx;
   const notif = await store.getNotification(pendingId);
   if (!notif) return json({ detail: '通知不存在或已过期' }, 404, ctx);
   if (notif.status !== 'waiting_confirmation') {
@@ -109,7 +109,6 @@ async function releaseDelayed(ctx, pendingId, body) {
     confirmKey: notif.confirmed_key,
     submittedAt: notif.submitted_at || new Date(nowMs).toISOString(),
   });
-  if (result.ok) await store.incrDailyCount(notif.token, dayKey(nowMs, cfg.timezoneOffsetHours));
 
   return json(
     { success: result.ok, pending_id: notif.id, message: result.ok ? '推送成功' : '推送失败，请稍后重试' },
@@ -174,7 +173,7 @@ export async function handleNotify(ctx) {
       cfg.notifTtlSeconds,
     );
     await store.setNotificationKey(confirmKey, notifId, cfg.notifTtlSeconds);
-    await recordNotifyAttempt(store, cfg, { ip, ownerToken: owner.token, nowMs, delivered: false });
+    await recordNotifyAttempt(store, cfg, { ip, ownerToken: owner.token, nowMs });
 
     const seconds = Math.ceil(cfg.noLocationDelayMs / 1000);
     return json(
@@ -204,7 +203,7 @@ export async function handleNotify(ctx) {
     confirmKey,
     submittedAt,
   });
-  await recordNotifyAttempt(store, cfg, { ip, ownerToken: owner.token, nowMs, delivered: result.ok });
+  await recordNotifyAttempt(store, cfg, { ip, ownerToken: owner.token, nowMs });
 
   return json(
     {

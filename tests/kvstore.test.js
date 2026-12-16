@@ -75,15 +75,20 @@ describe('通知 TTL（写通知必须带 expirationTtl）', () => {
 });
 
 describe('限流计数器', () => {
-  it('日计数自增并带 48h TTL', async () => {
+  it('当天已送达条数从 history 里数（只算 success=1 且落在当天窗口内）', async () => {
     const now = { now: 1_700_000_000_000 };
-    const { kv, store: s } = store(now);
-    expect(await s.getDailyCount('tok', '2026-12-16')).toBe(0);
-    expect(await s.incrDailyCount('tok', '2026-12-16')).toBe(1);
-    expect(await s.incrDailyCount('tok', '2026-12-16')).toBe(2);
-    expect(await s.getDailyCount('tok', '2026-12-16')).toBe(2);
-    now.now += 49 * 3600 * 1000;
-    expect(await kv.get(KEYS.rate('tok', '2026-12-16'))).toBeNull();
+    const { store: s } = store(now);
+    const dayStart16 = Date.parse('2026-12-16T00:00:00+08:00');
+    const dayStart15 = Date.parse('2026-12-15T00:00:00+08:00');
+
+    expect(await s.countDeliveredSince('tok', dayStart16)).toBe(0);
+    await s.appendHistory('tok', { id: 'a', success: 1, pushed_at: '2026-12-16T01:00:00.000Z' });
+    await s.appendHistory('tok', { id: 'b', success: 0, pushed_at: '2026-12-16T02:00:00.000Z' });
+    await s.appendHistory('tok', { id: 'c', success: 1, pushed_at: '2026-12-15T15:00:00.000Z' });
+
+    // 12-16 窗口里只有 a（b 是失败，c 落在 12-15）
+    expect(await s.countDeliveredSince('tok', dayStart16)).toBe(1);
+    expect(await s.countDeliveredSince('tok', dayStart15)).toBe(2);
   });
 
   it('小时计数与冷却时间独立存取', async () => {

@@ -45,6 +45,12 @@ export function hourKey(nowMs, offsetHours = 8) {
   return shifted(nowMs, offsetHours).slice(0, 13);
 }
 
+/** 当前「天」的起点毫秒（配置时区的零点）。 */
+export function dayStartMs(nowMs, offsetHours = 8) {
+  const offsetMs = offsetHours * 3600 * 1000;
+  return Math.floor((nowMs + offsetMs) / 86_400_000) * 86_400_000 - offsetMs;
+}
+
 /**
  * 检查是否允许发送。返回 { allowed, reason, retryAfterSec }。
  * @param {{ip: string, ownerToken: string, nowMs: number}} args
@@ -71,7 +77,8 @@ export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) 
     };
   }
 
-  const daily = await store.getDailyCount(ownerToken, dayKey(nowMs, tz));
+  // 当天已送达条数直接从 history 数（每次投递本来就要写 history，省掉 rate: 那个计数键）
+  const daily = await store.countDeliveredSince(ownerToken, dayStartMs(nowMs, tz));
   if (daily >= cfg.maxPerDay) {
     return {
       allowed: false,
@@ -84,17 +91,18 @@ export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) 
   return { allowed: true };
 }
 
-/** 记账：尝试就计入 IP 维度；只有真送达才占车主当天额度。 */
-export async function recordNotifyAttempt(store, cfg, { ip, ownerToken, nowMs, delivered }) {
-  const tz = cfg.timezoneOffsetHours;
-  await store.incrHourlyCount(ip, hourKey(nowMs, tz));
+/**
+ * 记账：只写 IP 维度（每小时次数 + 冷却）。车主当天额度不单独记账 ——
+ * 由 countDeliveredSince 从 history 里数出来，每次通知少一次 KV 写。
+ */
+export async function recordNotifyAttempt(store, cfg, { ip, ownerToken, nowMs }) {
+  await store.incrHourlyCount(ip, hourKey(nowMs, cfg.timezoneOffsetHours));
   await store.setCooldownUntil(
     ip,
     ownerToken,
     nowMs + cfg.requesterCooldownMs,
     Math.ceil(cfg.requesterCooldownMs / 1000) + 60,
   );
-  if (delivered) await store.incrDailyCount(ownerToken, dayKey(nowMs, tz));
 }
 
 /** 注册接口的 IP 每小时上限。 */
