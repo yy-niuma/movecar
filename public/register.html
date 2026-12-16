@@ -138,8 +138,10 @@ function buildPlateRow(idx) {
   row.className = 'plate-row';
   row.dataset.idx = idx;
 
-  const p1 = sel('42px');
+  const p1 = sel('52px');
   addOptions(p1, PROVINCES);
+  // 选中「港澳」时整行切成一个文本框，填 粤Z1234港 / AB1234 / MA1234
+  addOptions(p1, ['港澳']);
 
   const p2 = sel('36px');
   addOptions(p2, LETTERS);
@@ -156,6 +158,12 @@ function buildPlateRow(idx) {
   const ps8 = plateInput('30px', 1);
   ps8.placeholder = '新能源';
 
+  // 港澳车牌输入框（默认隐藏）
+  const hmt = plateInput('128px', 10);
+  hmt.className = 'hmt-input';
+  hmt.placeholder = '粤Z1234港 / AB1234 / MA1234';
+  hmt.style.display = 'none';
+
   row.appendChild(p1);
   row.appendChild(p2);
   row.appendChild(mid);
@@ -165,8 +173,17 @@ function buildPlateRow(idx) {
   row.appendChild(ps6);
   row.appendChild(ps7);
   row.appendChild(ps8);
+  row.appendChild(hmt);
 
-  return { row, p1, p2, ps3, ps4, ps5, ps6, ps7, ps8 };
+  function applyMode() {
+    const isHmt = p1.value === '港澳';
+    [p2, mid, ps3, ps4, ps5, ps6, ps7, ps8].forEach(el => { el.style.display = isHmt ? 'none' : ''; });
+    hmt.style.display = isHmt ? '' : 'none';
+  }
+  p1.addEventListener('change', applyMode);
+  applyMode();
+
+  return { row, p1, p2, ps3, ps4, ps5, ps6, ps7, ps8, hmt };
 }
 
 function createPlateItem() {
@@ -176,7 +193,7 @@ function createPlateItem() {
   item.className = 'plate-item';
   item.dataset.idx = idx;
 
-  const { row, p1, p2, ps3, ps4, ps5, ps6, ps7, ps8 } = buildPlateRow(idx);
+  const { row, p1, p2, ps3, ps4, ps5, ps6, ps7, ps8, hmt } = buildPlateRow(idx);
   item.appendChild(row);
 
   if (plateCounter > 1) {
@@ -195,6 +212,11 @@ function createPlateItem() {
   item.appendChild(hint);
 
   function updateHint() {
+    if (p1.value === '港澳') {
+      const v = (hmt.value || '').trim().toUpperCase();
+      hint.textContent = '当前车牌：' + (v || '——') + (v ? '（港澳）' : '');
+      return;
+    }
     const plate = p1.value + p2.value + ps3.value + ps4.value + ps5.value + ps6.value + ps7.value + (ps8.value || '');
     if (p1.value && p2.value) {
       const isEv = ps8.value ? '（新能源）' : '（汽油车）';
@@ -204,7 +226,8 @@ function createPlateItem() {
     }
   }
 
-  [p1, p2, ps3, ps4, ps5, ps6, ps7, ps8].forEach(s => s.addEventListener('change', updateHint));
+  [p1, p2, ps3, ps4, ps5, ps6, ps7, ps8, hmt].forEach(s => s.addEventListener('change', updateHint));
+  hmt.addEventListener('input', updateHint);
   return item;
 }
 
@@ -214,8 +237,17 @@ function getAllPlates() {
   items.forEach(item => {
     const row = item.querySelector('.plate-row');
     const selects = row.querySelectorAll('select');
-    const inputs = row.querySelectorAll('input');
-    const p1 = selects[0], p2 = selects[1];
+    const p1 = selects[0];
+    // 港澳行：整行只有一个文本框（粤Z1234港 / AB1234 / MA1234）
+    if (p1 && p1.value === '港澳') {
+      const t = row.querySelector('.hmt-input');
+      const v = (t?.value || '').toUpperCase().replace(/[\s.·\-_]/g, '');
+      if (v) plates.push(v);
+      return;
+    }
+    // 港澳输入框也在这个行里，内地路径必须把它排除，否则 offsetLeft 排序会错位
+    const inputs = [...row.querySelectorAll('input')].filter(i => !i.classList.contains('hmt-input'));
+    const p2 = selects[1];
     const all = [...selects, ...inputs].sort((a, b) => a.offsetLeft - b.offsetLeft);
     const ps3 = all[2], ps4 = all[3], ps5 = all[4], ps6 = all[5], ps7 = all[6], ps8 = all[7];
     if (p1.value && p2.value) {
@@ -252,9 +284,14 @@ document.getElementById('regForm').addEventListener('submit', async e => {
     btn.textContent = '注册并生成二维码';
     return;
   }
-  // 车牌格式校验
-  const PLATE_RE = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-Z][A-Z0-9]{5,6}$/;
-  const invalid = plates.find(p => !PLATE_RE.test(p));
+  // 车牌格式校验（与 src/lib/validate.js::isValidPlate 保持一致）
+  const PLATE_RES = [
+    /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-Z][A-Z0-9]{4,6}$/,
+    /^粤Z[A-Z0-9]{4}[港澳]$/,
+    /^[A-Z]{2}[0-9]{1,4}$/,
+    /^M[A-Z][0-9]{4}$/,
+  ];
+  const invalid = plates.find(p => !PLATE_RES.some(re => re.test(p)));
   if (invalid) {
     showErr('车牌格式错误：' + invalid);
     btn.disabled = false;

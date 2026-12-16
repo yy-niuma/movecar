@@ -8,7 +8,7 @@ describe('config：所有可调参数都要能被 env 覆盖', () => {
     expect(cfg.noLocationDelayMs).toBe(DEFAULTS.NO_LOCATION_DELAY_MS);
     expect(cfg.requesterCooldownMs).toBe(DEFAULTS.REQUESTER_COOLDOWN_MS);
     expect(cfg.maxPerHourPerIp).toBe(DEFAULTS.MAX_PER_HOUR_PER_IP);
-    expect(cfg.allowedCountries).toEqual(['CN', 'HK', 'MO', 'TW']);
+    expect(cfg.allowedCountries).toEqual(['CN', 'HK', 'MO']);
     expect(cfg.geoGate).toBe(true);
   });
 

@@ -33,8 +33,23 @@ export const SOUNDS = {
 
 export const URGENCY_LEVELS = new Set(Object.keys(SOUNDS));
 
-// 省份简称 + 发牌机关字母 + 5~6 位（新能源 6 位）
-export const PLATE_RE = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-Z][A-Z0-9]{4,6}$/;
+// 内地车牌：省份简称 + 发牌机关字母 + 5~6 位（新能源 6 位）
+export const MAINLAND_PLATE_RE = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-Z][A-Z0-9]{4,6}$/;
+// 港澳入出内地车辆（港车北上 / 澳车北上）：粤Z + 4 位 + 港 / 澳
+export const CROSS_BORDER_PLATE_RE = /^粤Z[A-Z0-9]{4}[港澳]$/;
+// 香港本地车牌：2 位字母 + 1~4 位数字（如 AB1234）
+export const HK_PLATE_RE = /^[A-Z]{2}[0-9]{1,4}$/;
+// 澳门本地车牌：M + 字母 + 4 位数字（如 MA1234）
+export const MO_PLATE_RE = /^M[A-Z][0-9]{4}$/;
+export const PLATE_RES = [MAINLAND_PLATE_RE, CROSS_BORDER_PLATE_RE, HK_PLATE_RE, MO_PLATE_RE];
+/** 兼容旧引用（内地车牌正则）。 */
+export const PLATE_RE = MAINLAND_PLATE_RE;
+
+/** 是否合法车牌：内地 / 港澳入出内地（粤Z…港/澳）/ 香港本地 / 澳门本地。 */
+export function isValidPlate(plate) {
+  return PLATE_RES.some((re) => re.test(plate));
+}
+
 export const BARK_KEY_RE = /^[A-Za-z0-9_-]{6,64}$/;
 
 export function normalizePlate(raw) {
@@ -96,7 +111,7 @@ export function validateRegister(body, cfg) {
     return { ok: false, error: `最多绑定 ${cfg.maxPlates} 个车牌` };
   }
   for (const plate of plates) {
-    if (!PLATE_RE.test(plate)) return { ok: false, error: `车牌格式不对：${plate}` };
+    if (!isValidPlate(plate)) return { ok: false, error: `车牌格式不对：${plate}` };
   }
 
   return { ok: true, value: { name, bark_key, webhook_url, plates } };
@@ -116,7 +131,7 @@ export function validateNotify(body, cfg) {
   const message = sanitizeText(body?.message, 120);
 
   const carPlateRaw = normalizePlate(body?.car_plate ?? '');
-  const car_plate = carPlateRaw && PLATE_RE.test(carPlateRaw) ? carPlateRaw : '';
+  const car_plate = carPlateRaw && isValidPlate(carPlateRaw) ? carPlateRaw : '';
 
   const lat = Number(body?.user_lat ?? 0);
   const lon = Number(body?.user_lon ?? 0);

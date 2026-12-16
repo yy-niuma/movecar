@@ -29,7 +29,8 @@
 - 三道限流闸：请求方 IP 对同车主冷却 5 分钟 + IP 每小时 20 次 + 车主每天 20 次；额度按 UTC+8 零点重置
 - 注册另有 IP 每小时上限（默认 5）；被限流挡掉的请求只读不写，刷接口烧不掉 KV 写额度
 - 读接口（扫码 / 状态 / 历史 / 二维码）走每 isolate 内存限流，零 KV 写
-- 地域门禁 fail-closed（拿不到 `CF-IPCountry` 也不放行），默认 CN/HK/MO/TW；本地调试用 `GEO_GATE=off`
+- 地域门禁 fail-closed（拿不到 `CF-IPCountry` 也不放行），默认 `CN,HK,MO`（配合港车北上 / 澳车北上，不含台湾）；本地调试用 `GEO_GATE=off`
+- 车牌支持：内地蓝/绿牌、港澳入出内地（`粤Z1234港` / `粤Z1234澳`）、香港本地牌（`AB1234`）、澳门本地牌（`MA1234`）
 - 静态资源带 CSP / nosniff / no-referrer / X-Frame-Options / noindex（`public/_headers`）+ `robots.txt`
 - 所有可调参数都从 env 读 + 有默认值 + 有单测钉住
 - 地域门禁可关（`GEO_GATE=off`），本地联调方便
@@ -87,7 +88,7 @@ npx --yes wrangler@4 deploy
 | `CONFIRM_BASE_URL` | 空 | 确认链接前缀；留空用请求自身 origin（同源部署不必配）|
 | `AMAP_KEY` | 空 | 高德逆地理编码（可选，不填就显示经纬度）|
 | `ALLOWED_ORIGINS` | 空 | 跨域白名单，逗号分隔；留空 = 只允许同源 |
-| `ALLOWED_COUNTRIES` | `CN,HK,MO,TW` | 地域门禁白名单（`CF-IPCountry`）|
+| `ALLOWED_COUNTRIES` | `CN,HK,MO` | 地域门禁白名单（`CF-IPCountry`；配合港车北上 / 澳车北上，不含台湾）|
 | `GEO_GATE` | `on` | 置 `off` 关闭地域门禁（本地调试用）|
 
 ## API

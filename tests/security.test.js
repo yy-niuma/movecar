@@ -10,12 +10,16 @@ describe('地域门禁', () => {
     expect(r.data.detail).toContain('仅限中国地区');
   });
 
-  it('CN / HK / MO / TW 放行', async () => {
+  it('CN / HK / MO 放行，TW 与其他国家 403（港车北上 / 澳车北上，不含台湾）', async () => {
     const h = makeHarness({ env: { GEO_GATE: 'on' } });
     const { scanId } = await registerOwner(h);
-    for (const c of ['CN', 'HK', 'MO', 'TW']) {
+    for (const c of ['CN', 'HK', 'MO']) {
       const r = await h.call('GET', `/api/scan/${scanId}`, { headers: { 'CF-IPCountry': c } });
       expect(r.status).toBe(200);
+    }
+    for (const c of ['TW', 'US', 'JP']) {
+      const r = await h.call('GET', `/api/scan/${scanId}`, { headers: { 'CF-IPCountry': c } });
+      expect(r.status).toBe(403);
     }
   });
 
@@ -31,7 +35,7 @@ describe('地域门禁', () => {
     const r = await h.call('GET', '/api/health', { headers: { 'CF-IPCountry': 'US' } });
     expect(r.status).toBe(200);
     expect(r.data.ok).toBe(true);
-    expect(r.data.version).toBe('1.0.2');
+    expect(r.data.version).toBe('1.0.3');
   });
 
   it('GEO_GATE=off 时任何国家都能访问', async () => {
