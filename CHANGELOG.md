@@ -1,5 +1,20 @@
 # 更新日志
 
+## 1.0.4（2026-12-16）
+
+批次 C（打磨）：
+
+- **首页拆包**：`index.html` 里 8.3 KB 内联 CSS + 21.8 KB 内联 JS 拆成 `public/app.css`、
+  `public/app.js`（HTML 38 KB → 9 KB）。二次访问能走 Assets 缓存，首屏也少解析 30 KB 内联。
+- **延迟释放改成先落状态再投递**：`releaseDelayed` 先写 `status: 'pending'` 再调渠道，
+  两个并发 `POST /api/notify {pending_id}` 只有一个能进投递（KV 非原子，窗口从
+  「整个投递耗时」压到「一次写」）。
+- 新增 `tests/misc.test.js`：id 生成器（长度/字符集/500 次不重复、字母表无 I/l/O）、
+  `/api/history` 正向用例（倒序、6 个字段、不含坐标、空历史）、延迟释放的并发顺序。
+- 新增 `THIRD-PARTY-LICENSES.md`：`public/vendor/qrcode.min.js` 是 jsDelivr 的压缩产物，
+  文件头只有打包注释、没有许可正文 —— 按 MIT 要求把 qrcode 1.5.1 的许可与版权声明补上。
+- README 里的测试条数同步（81 → 102 → 107），不再是过期数字。
+
 ## 1.0.3（2026-12-16）
 
 适配港车北上 / 澳车北上：

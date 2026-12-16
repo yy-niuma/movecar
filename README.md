@@ -1,7 +1,7 @@
 # MoveCar · 扫码挪车
 
 [![CI](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml/badge.svg)](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-81%20passed-brightgreen)](tests/)
+[![tests](https://img.shields.io/badge/tests-107%20passed-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 扫车窗上的二维码，就能通知车主挪车。**零服务器、零成本、零账号** —— 不需要手机号，
@@ -10,7 +10,7 @@
 - 后端：单 Worker（ES module）+ Workers Static Assets，前端静态页由同一个 Worker 提供（**同源，无需配 API 域名**）
 - 存储：Cloudflare KV（绑定名 `SCAN_KV`）
 - 推送：Bark（iOS）+ 任意 https Webhook（ntfy / 自建机器人 / 企业微信机器人 …）
-- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，81 条用例 4 秒跑完
+- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，107 条用例 4 秒跑完
 
 ## 特性
 
@@ -42,7 +42,7 @@
 git clone https://github.com/yy-niuma/movecar.git
 cd movecar
 npm ci
-npm test          # 81 条单测
+npm test          # 107 条单测
 npm run lint      # ESLint
 npm run dev       # 本地起 workerd（KV 是本地模拟的）
 ```
@@ -157,8 +157,9 @@ src/
   handlers/         register · notify · status · confirm · history · scan
   lib/              config · kvstore · validate · ratelimit · channels · geocode · ids · http
 public/             静态页（index/register/confirm/qr/privacy）+ common.js + style.css + vendor/qrcode.min.js
-tests/              81 条单测（内存 KV + 假 fetch）
+tests/              107 条单测（内存 KV + 假 fetch）
 docs/               部署手册（deploy.md）
+THIRD-PARTY-LICENSES.md  随前端分发的第三方代码许可（qrcode 1.5.1, MIT）
 ```
 
 ## 路线图

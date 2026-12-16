@@ -76,7 +76,7 @@ async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat,
 
 /** 延迟流程：倒计时结束后由前端 POST {pending_id} 触发（GET 保持纯读）。 */
 async function releaseDelayed(ctx, pendingId, body) {
-  const { store, nowMs } = ctx;
+  const { cfg, store, nowMs } = ctx;
   const notif = await store.getNotification(pendingId);
   if (!notif) return json({ detail: '通知不存在或已过期' }, 404, ctx);
   if (notif.status !== 'waiting_confirmation') {
@@ -91,6 +91,10 @@ async function releaseDelayed(ctx, pendingId, body) {
 
   const owner = await store.getOwner(notif.token);
   if (!owner) return json({ detail: '车主不存在' }, 404, ctx);
+
+  // 先落「已受理」再投递：并发两个 POST pending_id 时只有一个能进投递（KV 非原子，
+  // 但把竞态窗口从「整个投递耗时」压缩到「一次写」）
+  await store.setNotification(pendingId, { ...notif, status: 'pending' }, cfg.notifTtlSeconds);
 
   // 请求方可能在这时补上了定位
   const lat = Number(body?.user_lat ?? 0);
