@@ -1,7 +1,7 @@
 # MoveCar · 扫码挪车
 
 [![CI](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml/badge.svg)](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-165%20passed-brightgreen)](tests/)
+[![tests](https://img.shields.io/badge/tests-170%20passed-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 扫车窗上的二维码，就能通知车主挪车。**零服务器、零成本、零账号** —— 不需要手机号，
@@ -10,7 +10,7 @@
 - 后端：单 Worker（ES module）+ Workers Static Assets，前端静态页由同一个 Worker 提供（**同源，无需配 API 域名**）
 - 存储：Cloudflare KV（绑定名 `SCAN_KV`）
 - 推送：Bark（iOS）+ 任意 https Webhook（ntfy / 自建机器人 / 企业微信机器人 …）
-- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，165 条用例 4 秒跑完；覆盖率门槛 lines/statements/functions ≥ 95%、branches ≥ 85%（只统计 `src/`）
+- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，170 条用例 4 秒跑完；覆盖率门槛 lines/statements/functions ≥ 95%、branches ≥ 85%（只统计 `src/`）
 - 端到端冒烟：`scripts/e2e-smoke.mjs` 真起 `wrangler dev`（workerd）+ 本地假 Bark，走完注册 → 通知 → 状态 → 历史 → 自助管理 → 删除，CI 里有独立 `e2e` job
 
 ## 特性
@@ -24,7 +24,7 @@
 - **多语言**：注册页与确认页支持 简体 / 繁體 / English，按浏览器语言自动选（港/澳/台 → 繁體），也可用 `?lang=` 或页面右上角按钮切换并记住选择
 - **车主自助管理**（`/manage.html?token=…`）：改称呼、换 Bark Key / Webhook、增删车牌、**删除我的数据**（`POST /api/owner/{token}/delete`，需 `confirm: true`，删车主记录 + Bark 索引 + 二维码 + 通知历史 + 找得到的通知记录与确认链接）
 - 车主点「暂时不便」后，扫码的人可以**再提醒一次**（每条通知一次，吃 IP 冷却）
-- **打印页**（`/print.html?scan_id=…`）：60×80mm 车窗小卡 / 90×54 名片 / Ø50 圆贴 / A4 九宫格 / A4 名片拼版；自定义标题与底部小字、印不印车主称呼、黑白或三色配色、加边框、一键 300dpi PNG 导出
+- **打印页**（`/print.html?scan_id=…`）：60×80mm 车窗小卡 / 90×54 名片 / Ø50 圆贴 / A4 九宫格 / A4 名片拼版；自定义标题与底部小字、印不印车主称呼、6 档配色、加边框、底纹（细点阵 / 斜线）、**圆点二维码风格**与**中心小车图标**（这两项自动升到 H 级纠错并给提示，定位角保持方块）、一键 300dpi PNG 导出
 
 **对扫码的人**
 - 一个页面选场景（小区 / 商场 / 路边 / 停车场出口 / 地下车库 / 医院/学校 / 景区 / 加油站 / 其他）+ 可填一句留言 + 可选被挡车牌
@@ -48,7 +48,7 @@
 git clone https://github.com/yy-niuma/movecar.git
 cd movecar
 npm ci
-npm test          # 165 条单测
+npm test          # 170 条单测
 npm run lint      # ESLint
 npm run dev       # 本地起 workerd（KV 是本地模拟的）
 ```
@@ -215,7 +215,7 @@ src/
   handlers/         register · notify · status · confirm · history · scan · owner
   lib/              config · kvstore · validate · ratelimit · channels · geocode · ids · http · stats · memlimit
 public/             静态页（index/register/confirm/qr/print/manage/privacy）+ common.js + i18n.js + style.css + vendor/qrcode.min.js
-tests/              165 条单测（内存 KV + 假 fetch）
+tests/              170 条单测（内存 KV + 假 fetch）
 public/i18n.js      简体 / 繁體 / English 字典 + 文本节点替换（?lang= / localStorage / navigator）
 scripts/e2e-smoke.mjs  端到端冒烟（真 wrangler dev + 本地假 Bark，CI 跑，不发外网）
 docs/               部署手册（deploy.md）
@@ -232,7 +232,7 @@ THIRD-PARTY-LICENSES.md  随前端分发的第三方代码许可（qrcode 1.5.1,
 4. ~~**失败原因可见**~~ ✅ 已做（`/api/status` 回 `delivery.reasons` 原因码 + 前端翻成人话）
 5. ~~**繁体 / 英文**~~ ✅ 已做（`public/i18n.js`：简体 / 繁體 / English，覆盖 register + confirm 页）
 6. ~~**可访问性**~~ ✅ 已做（label for / role=status 的 live region / 可见焦点环 / 视图切换后聚焦）
-7. **打印页扩展**：更多底纹 / 主题色、可选圆点二维码风格（带扫码可靠性提示）
+7. ~~**打印页扩展**~~ ✅ 已做（配色加到 6 档；底纹 细点阵/斜线；圆点码风格 + 中心小车图标，两者自动升到 H 级纠错并给提示；二维码四周 1.2mm 白边护住静区）
 
 ## 授权
 

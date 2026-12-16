@@ -18,15 +18,57 @@ describe('打印页：60×80mm 小卡 + 美化', () => {
     }
   });
 
-  it('二维码打印参数：Q 级纠错 + 4 模块静区 + 白底（彩色主题也不换底色）', () => {
-    expect(printHtml).toContain("errorCorrectionLevel: 'Q'");
-    expect(printHtml).toContain('margin: 4');
-    expect(printHtml).toContain("light: '#ffffff'");
-    // 四个配色主题，黑白那档 ink 必须是纯黑
-    for (const key of ['mono', 'blue', 'green', 'orange']) {
+  it('二维码打印参数：默认 Q 级纠错 + 4 模块静区 + 白底（彩色主题也不换底色）', () => {
+    expect(printHtml).toContain('const margin = 4;');
+    expect(printHtml).toContain("ctx.fillStyle = '#ffffff';");
+    // 六个配色主题，黑白那档 ink 必须是纯黑
+    for (const key of ['mono', 'blue', 'green', 'orange', 'teal', 'violet']) {
       expect(printHtml).toMatch(new RegExp(`${key}:\\s*\\{\\s*ink:`));
     }
     expect(printHtml).toMatch(/mono:\s*\{\s*ink: '#000000'/);
+  });
+
+  it('圆点 / 中心图标会自动切 H 级纠错，并有提示文案', () => {
+    expect(printHtml).toContain("return (state.qrStyle === 'dots' || state.logo) ? 'H' : 'Q';");
+    expect(printHtml).toContain('H 级纠错（30%）');
+    expect(printHtml).toContain('id="eccHint"');
+    expect(printHtml).toContain('updateEccHint()');
+  });
+
+  it('圆点风格：定位角保持方块（扫码器才认得出），模块半径 0.42', () => {
+    expect(printHtml).toContain('function isFinderModule(x, y, count)');
+    expect(printHtml).toContain('if (dots && !isFinderModule(x, y, count)) {');
+    expect(printHtml).toContain('cell * 0.42');
+    // 方块分支仍在（定位角 + 经典风格都走它）
+    expect(printHtml).toContain('ctx.fillRect(px, py, cell + 0.5, cell + 0.5);');
+    // 自己画，不依赖 toDataURL 的两色选项（否则中心图标没法叠）
+    expect(printHtml).toContain('QRCode.create(qrUrl, { errorCorrectionLevel: eccLevel() })');
+  });
+
+  it('中心小车图标：白底圆角块 + emoji，只占 22% 边长', () => {
+    expect(printHtml).toContain('function drawCenterLogo(ctx, size)');
+    expect(printHtml).toContain('const box = size * 0.22;');
+    expect(printHtml).toContain("ctx.fillText('🚗'");
+    expect(printHtml).toContain('id="logo"');
+    expect(printHtml).toContain('if (state.logo) drawCenterLogo(ctx, size);');
+  });
+
+  it('底纹细点阵 / 斜线：只画在底色上，二维码有 1.2mm 白边护着静区', () => {
+    expect(printHtml).toContain('function drawPattern(ctx, w, h, px)');
+    expect(printHtml).toContain("state.pattern === 'dots'");
+    expect(printHtml).toContain('id="pattern"');
+    expect(printHtml).toContain('.card.pattern-dots');
+    expect(printHtml).toContain('.card.pattern-stripes');
+    expect(printHtml).toContain('box-shadow: 0 0 0 1.2mm #fff;');
+    // PNG 导出也画底纹，和预览一致
+    expect(printHtml).toContain('drawPattern(ctx, cv.width, cv.height, px);');
+  });
+
+  it('缓存键含配色 / 风格 / 图标（换任一项都会重画）', () => {
+    expect(printHtml).toContain('function qrKey()');
+    expect(printHtml).toContain("`${state.theme}|${state.qrStyle}|${state.logo ? 'logo' : 'plain'}`");
+    expect(printHtml).toContain('if (!qrCache[key]) qrCache[key] = renderQr();');
+    expect(printHtml).toContain('img.src = qrCache[qrKey()];');
   });
 
   it('尺寸全部用 mm 排版，@page 按版式切换（单卡实际毫米 / 拼版 A4）', () => {

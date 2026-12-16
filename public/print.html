@@ -46,7 +46,19 @@
   .card.row { flex-direction: row; text-align: left; }
   .card.framed { border: 1.2mm solid var(--ink); border-radius: 4mm; }
   .card.round { border-radius: 50%; padding: 10%; }
-  .card .qr { width: var(--q); height: var(--q); display: block; background: #fff; border-radius: 1.5mm; flex: none; }
+  .card .qr {
+    width: var(--q); height: var(--q); display: block; background: #fff;
+    border-radius: 1.5mm; flex: none;
+    /* 白色光晕：底纹再花也护住二维码四周静区的对比度 */
+    box-shadow: 0 0 0 1.2mm #fff;
+  }
+  .card.pattern-dots {
+    background-image: radial-gradient(rgba(0,0,0,.07) 0.22mm, transparent 0.22mm);
+    background-size: 3mm 3mm;
+  }
+  .card.pattern-stripes {
+    background-image: repeating-linear-gradient(45deg, rgba(0,0,0,.05) 0, rgba(0,0,0,.05) 0.4mm, transparent 0.4mm, transparent 2.4mm);
+  }
   .card .txt { display: flex; flex-direction: column; align-items: center; gap: calc(var(--gap) * 0.8); }
   .card.row .txt { align-items: flex-start; }
   .card .title { font-size: var(--fs1); font-weight: 800; line-height: 1.15; }
@@ -76,7 +88,7 @@
   <p class="hint">
     尺寸用毫米排版，打印时<strong>不要勾选「适应页面」</strong>（缩放 100%）才是真实大小。
     贴在<strong>车窗内侧</strong>：印刷面朝向车外，从外面看方向是正的，不需要镜像。
-    二维码用 <strong>Q 级纠错</strong>（遮挡 25% 仍可扫），四周留了静区，别往码上压字。
+    二维码默认 <strong>Q 级纠错</strong>（遮挡 25% 仍可扫）；选了圆点风格或中心图标会自动升到 <strong>H 级（30%）</strong>。四周留了静区，别往码上压字。
   </p>
 
   <div class="cols">
@@ -99,6 +111,23 @@
           <option value="blue">蓝色</option>
           <option value="green">绿色</option>
           <option value="orange">橙色</option>
+          <option value="teal">青色</option>
+          <option value="violet">紫色</option>
+        </select>
+      </div>
+      <div class="field wide">
+        <label for="qrStyle">二维码风格</label>
+        <select id="qrStyle">
+          <option value="classic">经典方块（最稳）</option>
+          <option value="dots">圆点（柔和，打印质量要求高）</option>
+        </select>
+      </div>
+      <div class="field wide">
+        <label for="pattern">底纹</label>
+        <select id="pattern">
+          <option value="none">无</option>
+          <option value="dots">细点阵</option>
+          <option value="stripes">斜线</option>
         </select>
       </div>
       <div class="field">
@@ -117,11 +146,13 @@
     <div class="row">
       <label class="check"><input type="checkbox" id="showOwner"> 印上车主称呼</label>
       <label class="check"><input type="checkbox" id="framed" checked> 加边框</label>
+      <label class="check"><input type="checkbox" id="logo"> 中心小车图标</label>
       <div class="btns">
         <button class="primary" id="printBtn" disabled>🖨️ 打印</button>
         <button class="secondary" id="pngBtn" disabled>⬇️ 下载 PNG（送打印店）</button>
       </div>
     </div>
+    <p class="hint" id="eccHint" style="margin:0 0 6px;"></p>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
   </div>
 
@@ -153,9 +184,14 @@ const THEMES = {
   blue:   { ink: '#1d4ed8', tint: '#eef2ff' },
   green:  { ink: '#166534', tint: '#ecfdf5' },
   orange: { ink: '#9a3412', tint: '#fff7ed' },
+  teal:   { ink: '#0f766e', tint: '#f0fdfa' },
+  violet: { ink: '#5b21b6', tint: '#f5f3ff' },
 };
 
-const state = { layout: 'card60', theme: 'mono', showOwner: false, framed: true, ownerName: '' };
+const state = {
+  layout: 'card60', theme: 'mono', qrStyle: 'classic', logo: false, pattern: 'none',
+  showOwner: false, framed: true, ownerName: '',
+};
 const el = (id) => document.getElementById(id);
 const sheet = el('sheet');
 const pageRule = el('pageRule');
@@ -169,19 +205,84 @@ function notifyUrl() {
   return `${location.origin}/index.html?${q}`;
 }
 
-/** 生成二维码 dataURL（Q 级纠错 + 4 模块静区 + 指定前景色） */
-function buildQr(theme) {
-  const T = THEMES[theme];
-  const opts = {
-    errorCorrectionLevel: 'Q',
-    margin: 4,
-    width: 720,
-    color: { dark: T.ink, light: '#ffffff' },
-  };
-  return new Promise((resolve, reject) => {
-    if (typeof QRCode === 'undefined') { reject(new Error('二维码库未加载')); return; }
-    QRCode.toDataURL(qrUrl, opts, (err, url) => (err ? reject(err) : resolve(url)));
-  });
+/** 纠错等级：圆点码和中心图标都吃掉容错余量，这两种情况一律上 H（30%）。 */
+function eccLevel() {
+  return (state.qrStyle === 'dots' || state.logo) ? 'H' : 'Q';
+}
+
+/** 定位角（三个 7×7 大方块）—— 圆点风格里它们保持方块，扫码器才认得出。 */
+function isFinderModule(x, y, count) {
+  const inTL = x < 7 && y < 7;
+  const inTR = x >= count - 7 && y < 7;
+  const inBL = x < 7 && y >= count - 7;
+  return inTL || inTR || inBL;
+}
+
+/** 中心小车图标：先清出白底圆角方块再画 emoji（H 级纠错下占 5% 面积是安全的）。 */
+function drawCenterLogo(ctx, size) {
+  const box = size * 0.22;
+  const x = (size - box) / 2;
+  const r = box * 0.18;
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(x + r, x);
+  ctx.arcTo(x + box, x, x + box, x + box, r);
+  ctx.arcTo(x + box, x + box, x, x + box, r);
+  ctx.arcTo(x, x + box, x, x, r);
+  ctx.arcTo(x, x, x + box, x, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = `${Math.round(box * 0.62)}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#111111';
+  ctx.fillText('🚗', x + box / 2, x + box / 2 + box * 0.04);
+  ctx.restore();
+}
+
+/**
+ * 自己画二维码（720px，4 模块静区）。经典方块与圆点两种风格都走这里，
+ * 中心图标也叠在这一层。返回 PNG dataURL。
+ */
+function renderQr() {
+  if (typeof QRCode === 'undefined') throw new Error('二维码库未加载');
+  const T = currentTheme();
+  const size = 720;
+  const margin = 4;
+  const qr = QRCode.create(qrUrl, { errorCorrectionLevel: eccLevel() });
+  const count = qr.modules.size;
+  const total = count + margin * 2;
+  const cell = size / total;
+  const cv = document.createElement('canvas');
+  cv.width = size;
+  cv.height = size;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = T.ink;
+  const dots = state.qrStyle === 'dots';
+  for (let y = 0; y < count; y += 1) {
+    for (let x = 0; x < count; x += 1) {
+      if (!qr.modules.data[y * count + x]) continue;
+      const px = (x + margin) * cell;
+      const py = (y + margin) * cell;
+      if (dots && !isFinderModule(x, y, count)) {
+        ctx.beginPath();
+        ctx.arc(px + cell / 2, py + cell / 2, cell * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(px, py, cell + 0.5, cell + 0.5);
+      }
+    }
+  }
+  if (state.logo) drawCenterLogo(ctx, size);
+  return cv.toDataURL('image/png');
+}
+
+/** 缓存键：配色 / 风格 / 图标任一变化都要重画。 */
+function qrKey() {
+  return `${state.theme}|${state.qrStyle}|${state.logo ? 'logo' : 'plain'}`;
 }
 
 function currentLayout() { return LAYOUTS[state.layout]; }
@@ -196,7 +297,11 @@ function applyPageRule(L) {
 
 function buildTile(L, T, qrSrc) {
   const card = document.createElement('div');
-  card.className = 'card' + (state.framed ? ' framed' : '') + (L.row ? ' row' : '') + (L.round ? ' round' : '');
+  card.className = 'card'
+    + (state.framed ? ' framed' : '')
+    + (L.row ? ' row' : '')
+    + (L.round ? ' round' : '')
+    + (state.pattern !== 'none' ? ` pattern-${state.pattern}` : '');
 
   const img = document.createElement('img');
   img.className = 'qr';
@@ -228,8 +333,9 @@ async function render() {
   const T = currentTheme();
   applyPageRule(L);
 
-  const ok = qrCache[state.theme] || (qrCache[state.theme] = await buildQr(state.theme));
-  if (!ok) throw new Error('二维码生成失败');
+  const key = qrKey();
+  if (!qrCache[key]) qrCache[key] = renderQr();
+  if (!qrCache[key]) throw new Error('二维码生成失败');
 
   sheet.className = L.page === 'A4' ? 'sheet-a4' : '';
   sheet.style.gridTemplateColumns = `repeat(${L.cols}, ${L.w}mm)`;
@@ -246,7 +352,7 @@ async function render() {
 
   sheet.innerHTML = '';
   const total = L.cols * L.rows;
-  for (let i = 0; i < total; i += 1) sheet.appendChild(buildTile(L, T, qrCache[state.theme]));
+  for (let i = 0; i < total; i += 1) sheet.appendChild(buildTile(L, T, qrCache[key]));
 }
 
 /** 下载当前版式的单张 PNG（300 dpi，送打印店用） */
@@ -261,11 +367,12 @@ async function downloadPng() {
 
   ctx.fillStyle = T.tint;
   ctx.fillRect(0, 0, cv.width, cv.height);
+  drawPattern(ctx, cv.width, cv.height, px);
 
   const qrPx = L.q * px;
   const pad = (parseFloat(L.pad) / 100) * L.w * px;
   const img = new Image();
-  img.src = qrCache[state.theme];
+  img.src = qrCache[qrKey()];
   await img.decode();
 
   if (L.row) {
@@ -298,6 +405,37 @@ async function downloadPng() {
   link.download = `挪车码_${state.layout}_${(scanId || token).slice(0, 8)}.png`;
   link.href = cv.toDataURL('image/png');
   link.click();
+}
+
+/**
+ * 底纹（只画在卡片底色上；二维码那块有 1.2mm 白边护着，不会被底纹影响对比度）。
+ */
+function drawPattern(ctx, w, h, px) {
+  if (state.pattern === 'none') return;
+  ctx.save();
+  if (state.pattern === 'dots') {
+    ctx.fillStyle = 'rgba(0,0,0,0.07)';
+    const step = 3 * px;
+    const r = 0.22 * px;
+    for (let y = step / 2; y < h; y += step) {
+      for (let x = step / 2; x < w; x += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    ctx.strokeStyle = 'rgba(0,0,0,0.05)';
+    ctx.lineWidth = 0.4 * px;
+    const gap = 2.4 * px;
+    ctx.beginPath();
+    for (let i = -h; i < w + h; i += gap) {
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + h, h);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** 画多行文字（左对齐或居中），返回占用高度 */
@@ -349,6 +487,17 @@ async function boot() {
 const rerender = async () => { try { await render(); } catch (e) { setMsg('渲染失败：' + e.message); } };
 
 el('layout').addEventListener('change', () => { state.layout = el('layout').value; rerender(); });
+el('qrStyle').addEventListener('change', () => { state.qrStyle = el('qrStyle').value; updateEccHint(); rerender(); });
+el('pattern').addEventListener('change', () => { state.pattern = el('pattern').value; rerender(); });
+el('logo').addEventListener('change', () => { state.logo = el('logo').checked; updateEccHint(); rerender(); });
+
+/** 圆点 / 中心图标会吃掉容错余量 —— 说清楚已经切到 H 级，并提醒打印质量。 */
+function updateEccHint() {
+  const risky = state.qrStyle === 'dots' || state.logo;
+  el('eccHint').textContent = risky
+    ? '⚠️ 已自动切到 H 级纠错（30%）：圆点 / 中心图标会占用容错余量。请用激光或高质量喷墨打印，别缩小、别糊。'
+    : '';
+}
 el('theme').addEventListener('change', () => { state.theme = el('theme').value; rerender(); });
 el('framed').addEventListener('change', () => { state.framed = el('framed').checked; rerender(); });
 el('showOwner').addEventListener('change', () => { state.showOwner = el('showOwner').checked; rerender(); });
