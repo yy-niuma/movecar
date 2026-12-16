@@ -57,6 +57,22 @@ async function waitForHealth(timeoutMs = 120_000) {
 }
 
 const results = [];
+
+/** 杀掉整个子进程组（npx → wrangler → workerd）。 */
+function killTree(child) {
+  if (!child || !child.pid) return;
+  for (const sig of ['SIGTERM', 'SIGKILL']) {
+    try { process.kill(-child.pid, sig); } catch { /* 已经死了 */ }
+    try { child.kill(sig); } catch { /* 已经死了 */ }
+  }
+}
+
+// 硬看门狗：CI 里绝不能因为子进程没退就挂死，超时直接失败退出
+const WATCHDOG_MS = Number(process.env.E2E_WATCHDOG_MS || 300_000);
+setTimeout(() => {
+  console.error(`❌ 冒烟脚本超过 ${WATCHDOG_MS}ms 没结束，强制退出`);
+  process.exit(2);
+}, WATCHDOG_MS).unref();
 function check(name, ok, extra = '') {
   results.push({ name, ok });
   console.log(`${ok ? '✅' : '❌'} ${name}${extra ? ` —— ${extra}` : ''}`);
@@ -74,7 +90,9 @@ async function run() {
       '--var', 'GEO_GATE:off',
       '--var', `BARK_BASE_URL:http://127.0.0.1:${BARK_PORT}`,
     ],
-    { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CI: '1', NO_COLOR: '1' } },
+    // detached：spawn 出来的是新的进程组，收尾时能连 npx 拉起的 wrangler/workerd 一起杀掉。
+    // 不这么做，只杀 npx 的壳子会让管道一直被占着，Node 在 CI 里退不出来（job 挂死）。
+    { stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: { ...process.env, CI: '1', NO_COLOR: '1', WRANGLER_SEND_METRICS: 'false' } },
   );
   let log = '';
   child.stdout.on('data', (d) => { log += d.toString(); });
@@ -122,24 +140,23 @@ async function run() {
     const gone = await api('GET', `/api/scan/${scanId}`);
     check('删除后二维码 404', gone.status === 404);
   } finally {
-    try { child.kill('SIGTERM'); } catch { /* ignore */ }
-    await sleep(500);
-    try { child.kill('SIGKILL'); } catch { /* ignore */ }
-    mock.close();
+    killTree(child);
+    await sleep(300);
+    try { mock.close(); } catch { /* ignore */ }
   }
 
   const failed = results.filter((r) => !r.ok);
   if (failed.length) {
     console.error(`\n${failed.length} 项失败：${failed.map((f) => f.name).join('、')}`);
     if (log) console.error('\n--- wrangler dev 输出（尾部）---\n' + log.slice(-4000));
-    process.exitCode = 1;
-  } else {
-    console.log(`\n端到端冒烟 ${results.length}/${results.length} 项通过`);
+    process.exit(1);
   }
+  console.log(`\n端到端冒烟 ${results.length}/${results.length} 项通过`);
+  process.exit(0);
 }
 
 run().catch((err) => {
   console.error('冒烟脚本自身出错：', err);
-  process.exitCode = 1;
   try { mock.close(); } catch { /* ignore */ }
+  process.exit(1);
 });
