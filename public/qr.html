@@ -144,14 +144,11 @@ document.getElementById('downloadBtn').addEventListener('click', () => {
 });
 
 document.getElementById('printBtn').addEventListener('click', () => {
-  const canvas = document.querySelector('#qrcode canvas');
-  if (!canvas) return;
-  const img = canvas.toDataURL('image/png');
-  const w = window.open('', '', 'width=400,height=500');
-  w.document.write(`<html><head><title>挪车二维码</title><style>body{text-align:center;padding:30px;font-family:sans-serif}h2{color:#333;font-size:20px;margin-bottom:20px}img{border-radius:8px;border:2px solid #eee}p{color:#888;font-size:14px;margin-top:16px}</style></head><body><h2>🚗 扫码挪车</h2><img src="${img}" width="220"><p>扫描后填写情况，车主即会收到通知</p></body></html>`);
-  w.document.close();
-  w.focus();
-  setTimeout(() => { w.print(); w.close(); }, 500);
+  // 打印走美化页（可选尺寸 / 配色 / 自定义文字），不再弹简陋的小窗口
+  const q = currentScanId
+    ? 'scan_id=' + encodeURIComponent(currentScanId)
+    : 'token=' + encodeURIComponent(currentToken);
+  window.open('/print.html?' + q, '_blank');
 });
 
 document.getElementById('copyUrlBtn').addEventListener('click', () => {

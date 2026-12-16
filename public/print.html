@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>打印挪车码 - 扫码挪车</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { background: #f5f6fa; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 18px 16px 60px; }
+  h1 { font-size: 20px; margin: 6px 0 4px; color: #222; }
+  .hint { font-size: 12px; color: #888; line-height: 1.7; margin-bottom: 12px; }
+  /* 左配置、右预览：预览卡片必须在首屏看得见 */
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: start; }
+  .preview { background: #fff; border: 1px solid #e6e7ee; border-radius: 14px; padding: 18px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  .panel { background: #fff; border: 1px solid #e6e7ee; border-radius: 14px; padding: 14px 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 10px; align-items: center; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #666; flex: 1 1 140px; min-width: 120px; }
+  .field.wide { flex: 1 1 230px; }
+  select, input[type=text] {
+    padding: 8px 10px; border: 1px solid #d9dbe6; border-radius: 8px;
+    font-size: 13px; color: #222; background: #fff; font-family: inherit;
+  }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #444; white-space: nowrap; flex: none; }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  button { padding: 9px 16px; border-radius: 10px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .primary { background: #4f46e5; color: #fff; }
+  .secondary { background: #eef0ff; color: #4338ca; }
+  .msg { font-size: 12px; color: #b42318; min-height: 16px; margin-top: 8px; }
+
+  /* ── 卡片本体（尺寸全部用 mm，1:1 打印不会缩水） ── */
+  #sheet {
+    margin: 0 auto; display: grid; justify-content: center;
+    width: max-content; background: #fff;
+  }
+  .card {
+    width: var(--w); height: var(--h); box-sizing: border-box;
+    background: var(--tint); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: var(--gap); padding: var(--pad);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    text-align: center; overflow: hidden;
+  }
+  .card.row { flex-direction: row; text-align: left; }
+  .card.framed { border: 1.2mm solid var(--ink); border-radius: 4mm; }
+  .card.round { border-radius: 50%; padding: 10%; }
+  .card .qr { width: var(--q); height: var(--q); display: block; background: #fff; border-radius: 1.5mm; flex: none; }
+  .card .txt { display: flex; flex-direction: column; align-items: center; gap: calc(var(--gap) * 0.8); }
+  .card.row .txt { align-items: flex-start; }
+  .card .title { font-size: var(--fs1); font-weight: 800; line-height: 1.15; }
+  .card .sub { font-size: var(--fs2); opacity: .88; line-height: 1.3; }
+  .card .owner { font-size: var(--fs2); font-weight: 700; }
+  .card .foot { font-size: var(--fs3); opacity: .75; }
+  /* 拼版时给每张一个细边框当裁切参考（打印出来剪开） */
+  #sheet.sheet-a4 { gap: 0; }
+  #sheet.sheet-a4 .card { box-shadow: inset 0 0 0 0.2mm #c2c6d4; }
+
+  @media print {
+    body { background: #fff; }
+    .wrap { padding: 0; max-width: none; }
+    .no-print { display: none !important; }
+    .cols { display: block; }
+    .preview { border: none; padding: 0; }
+    #sheet { margin: 0; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+<!-- @page 规则由脚本按所选尺寸写入 -->
+<style id="pageRule"></style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🖨️ 打印挪车码</h1>
+  <p class="hint">
+    尺寸用毫米排版，打印时<strong>不要勾选「适应页面」</strong>（缩放 100%）才是真实大小。
+    贴在<strong>车窗内侧</strong>：印刷面朝向车外，从外面看方向是正的，不需要镜像。
+    二维码用 <strong>Q 级纠错</strong>（遮挡 25% 仍可扫），四周留了静区，别往码上压字。
+  </p>
+
+  <div class="cols">
+  <div class="panel no-print">
+    <div class="row">
+      <div class="field wide">
+        <label for="layout">版式</label>
+        <select id="layout">
+          <option value="card60">车窗小卡 60×80mm（推荐）</option>
+          <option value="card90">名片 90×54mm</option>
+          <option value="round50">圆形贴 Ø50mm</option>
+          <option value="sheet60">A4 九宫格（60×80mm × 9）</option>
+          <option value="sheet90">A4 名片拼版（90×54mm × 10）</option>
+        </select>
+      </div>
+      <div class="field wide">
+        <label for="theme">配色</label>
+        <select id="theme">
+          <option value="mono">黑白（最省墨、对比最强）</option>
+          <option value="blue">蓝色</option>
+          <option value="green">绿色</option>
+          <option value="orange">橙色</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="title">主标题</label>
+        <input type="text" id="title" maxlength="16" value="扫码通知我挪车">
+      </div>
+      <div class="field">
+        <label for="sub">副标题</label>
+        <input type="text" id="sub" maxlength="24" value="无需下载 App · 扫码即可">
+      </div>
+      <div class="field">
+        <label for="foot">底部小字</label>
+        <input type="text" id="foot" maxlength="24" value="挪车专用 · 请勿移作他用">
+      </div>
+    </div>
+    <div class="row">
+      <label class="check"><input type="checkbox" id="showOwner"> 印上车主称呼</label>
+      <label class="check"><input type="checkbox" id="framed" checked> 加边框</label>
+      <div class="btns">
+        <button class="primary" id="printBtn" disabled>🖨️ 打印</button>
+        <button class="secondary" id="pngBtn" disabled>⬇️ 下载 PNG（送打印店）</button>
+      </div>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+    <div class="preview">
+      <div id="sheet" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/qrcode.min.js"></script>
+<script>
+const API_BASE = ''; // 同源部署（Worker Assets）
+const params = new URLSearchParams(window.location.search);
+const scanId = (params.get('scan_id') || '').trim();
+const token = (params.get('token') || '').trim();
+
+/** 版式表：w/h 毫米；cols×rows = 一页几张；q = 二维码边长；fs* = 字号 */
+const LAYOUTS = {
+  card60:  { w: 60, h: 80, cols: 1, rows: 1, q: 42, fs1: 4.4, fs2: 2.7, fs3: 2.2, gap: 2.4, pad: '6%', row: false },
+  card90:  { w: 90, h: 54, cols: 1, rows: 1, q: 34, fs1: 4.0, fs2: 2.4, fs3: 2.0, gap: 2.6, pad: '7%', row: true },
+  round50: { w: 50, h: 50, cols: 1, rows: 1, q: 28, fs1: 3.0, fs2: 2.0, fs3: 1.8, gap: 1.4, pad: '12%', row: false, round: true },
+  sheet60: { w: 60, h: 80, cols: 3, rows: 3, q: 42, fs1: 4.4, fs2: 2.7, fs3: 2.2, gap: 2.4, pad: '6%', row: false, page: 'A4' },
+  sheet90: { w: 90, h: 54, cols: 2, rows: 5, q: 34, fs1: 4.0, fs2: 2.4, fs3: 2.0, gap: 2.6, pad: '7%', row: true, page: 'A4' },
+};
+
+/** 配色：ink = 文字与二维码前景；tint = 卡片底色（二维码底色永远是白） */
+const THEMES = {
+  mono:   { ink: '#000000', tint: '#ffffff' },
+  blue:   { ink: '#1d4ed8', tint: '#eef2ff' },
+  green:  { ink: '#166534', tint: '#ecfdf5' },
+  orange: { ink: '#9a3412', tint: '#fff7ed' },
+};
+
+const state = { layout: 'card60', theme: 'mono', showOwner: false, framed: true, ownerName: '' };
+const el = (id) => document.getElementById(id);
+const sheet = el('sheet');
+const pageRule = el('pageRule');
+
+let qrUrl = '';
+let qrCache = {};
+
+/** 二维码内容：和 qr.html 一致（优先 scan_id） */
+function notifyUrl() {
+  const q = scanId ? `scan_id=${encodeURIComponent(scanId)}` : `token=${encodeURIComponent(token)}`;
+  return `${location.origin}/index.html?${q}`;
+}
+
+/** 生成二维码 dataURL（Q 级纠错 + 4 模块静区 + 指定前景色） */
+function buildQr(theme) {
+  const T = THEMES[theme];
+  const opts = {
+    errorCorrectionLevel: 'Q',
+    margin: 4,
+    width: 720,
+    color: { dark: T.ink, light: '#ffffff' },
+  };
+  return new Promise((resolve, reject) => {
+    if (typeof QRCode === 'undefined') { reject(new Error('二维码库未加载')); return; }
+    QRCode.toDataURL(qrUrl, opts, (err, url) => (err ? reject(err) : resolve(url)));
+  });
+}
+
+function currentLayout() { return LAYOUTS[state.layout]; }
+function currentTheme() { return THEMES[state.theme]; }
+
+/** @page：单卡按实际毫米，拼版用 A4 */
+function applyPageRule(L) {
+  pageRule.textContent = L.page === 'A4'
+    ? '@page { size: A4; margin: 6mm; }'
+    : `@page { size: ${L.w}mm ${L.h}mm; margin: 0; }`;
+}
+
+function buildTile(L, T, qrSrc) {
+  const card = document.createElement('div');
+  card.className = 'card' + (state.framed ? ' framed' : '') + (L.row ? ' row' : '') + (L.round ? ' round' : '');
+
+  const img = document.createElement('img');
+  img.className = 'qr';
+  img.src = qrSrc;
+  img.alt = '挪车二维码';
+  card.appendChild(img);
+
+  const txt = document.createElement('div');
+  txt.className = 'txt';
+  const texts = [
+    ['title', state.title],
+    ['sub', state.sub],
+    ['owner', state.showOwner && state.ownerName ? `车主：${state.ownerName}` : ''],
+    ['foot', L.round ? '' : state.foot],
+  ];
+  for (const [cls, value] of texts) {
+    if (!value) continue;
+    const d = document.createElement('div');
+    d.className = cls;
+    d.textContent = value;
+    txt.appendChild(d);
+  }
+  card.appendChild(txt);
+  return card;
+}
+
+async function render() {
+  const L = currentLayout();
+  const T = currentTheme();
+  applyPageRule(L);
+
+  const ok = qrCache[state.theme] || (qrCache[state.theme] = await buildQr(state.theme));
+  if (!ok) throw new Error('二维码生成失败');
+
+  sheet.className = L.page === 'A4' ? 'sheet-a4' : '';
+  sheet.style.gridTemplateColumns = `repeat(${L.cols}, ${L.w}mm)`;
+  sheet.style.setProperty('--w', `${L.w}mm`);
+  sheet.style.setProperty('--h', `${L.h}mm`);
+  sheet.style.setProperty('--q', `${L.q}mm`);
+  sheet.style.setProperty('--fs1', `${L.fs1}mm`);
+  sheet.style.setProperty('--fs2', `${L.fs2}mm`);
+  sheet.style.setProperty('--fs3', `${L.fs3}mm`);
+  sheet.style.setProperty('--gap', `${L.gap}mm`);
+  sheet.style.setProperty('--pad', L.pad);
+  sheet.style.setProperty('--ink', T.ink);
+  sheet.style.setProperty('--tint', T.tint);
+
+  sheet.innerHTML = '';
+  const total = L.cols * L.rows;
+  for (let i = 0; i < total; i += 1) sheet.appendChild(buildTile(L, T, qrCache[state.theme]));
+}
+
+/** 下载当前版式的单张 PNG（300 dpi，送打印店用） */
+async function downloadPng() {
+  const L = currentLayout();
+  const T = currentTheme();
+  const px = 300 / 25.4; // 每毫米像素数
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(L.w * px);
+  cv.height = Math.round(L.h * px);
+  const ctx = cv.getContext('2d');
+
+  ctx.fillStyle = T.tint;
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  const qrPx = L.q * px;
+  const pad = (parseFloat(L.pad) / 100) * L.w * px;
+  const img = new Image();
+  img.src = qrCache[state.theme];
+  await img.decode();
+
+  if (L.row) {
+    const qx = pad;
+    const qy = (cv.height - qrPx) / 2;
+    ctx.drawImage(img, qx, qy, qrPx, qrPx);
+    drawLines(ctx, [state.title, state.sub, state.showOwner ? `车主：${state.ownerName}` : '', state.foot],
+      qx + qrPx + L.gap * px, cv.height / 2, cv.width - (qx + qrPx + L.gap * px) - pad * 0.6, L, px, 'left');
+  } else {
+    const qx = (cv.width - qrPx) / 2;
+    ctx.drawImage(img, qx, pad, qrPx, qrPx);
+    drawLines(ctx, [state.title, state.sub, state.showOwner ? `车主：${state.ownerName}` : '', L.round ? '' : state.foot],
+      cv.width / 2, pad + qrPx + L.gap * px, cv.width - 2 * pad, L, px, 'center');
+  }
+
+  if (state.framed) {
+    ctx.strokeStyle = T.ink;
+    ctx.lineWidth = 1.2 * px;
+    if (L.round) {
+      ctx.beginPath();
+      ctx.arc(cv.width / 2, cv.height / 2, cv.width / 2 - ctx.lineWidth, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, cv.width - ctx.lineWidth, cv.height - ctx.lineWidth);
+    }
+  }
+
+  ctx.fillStyle = T.ink;
+  const link = document.createElement('a');
+  link.download = `挪车码_${state.layout}_${(scanId || token).slice(0, 8)}.png`;
+  link.href = cv.toDataURL('image/png');
+  link.click();
+}
+
+/** 画多行文字（左对齐或居中），返回占用高度 */
+function drawLines(ctx, lines, x, y, maxWidth, L, px, align) {
+  const sizes = [L.fs1, L.fs2, L.fs2, L.fs3];
+  const weights = [800, 400, 700, 400];
+  const shown = lines.map((t, i) => ({ t, i })).filter((o) => o.t);
+  let cursor = y - (shown.length * L.fs1 * px) * 0.25;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'top';
+  for (const { t, i } of shown) {
+    ctx.font = `${weights[i]} ${sizes[i] * px}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    ctx.fillText(t, x, cursor, maxWidth);
+    cursor += sizes[i] * px * 1.35;
+  }
+  return cursor;
+}
+
+/** 从 /api/scan 拿车主称呼（可选印在卡上） */
+async function loadOwner() {
+  if (!scanId) return;
+  try {
+    const resp = await fetch(`${API_BASE}/api/scan/${encodeURIComponent(scanId)}`);
+    if (!resp.ok) return;
+    const info = await resp.json();
+    state.ownerName = info.owner_name || '';
+  } catch (_) { /* 拿不到就不印 */ }
+}
+
+function setMsg(text) { el('msg').textContent = text || ''; }
+
+async function boot() {
+  if (!scanId && !token) {
+    setMsg('缺少 scan_id / token —— 请先在「生成二维码」页面打开本页。');
+    return;
+  }
+  state.title = el('title').value;
+  state.sub = el('sub').value;
+  state.foot = el('foot').value;
+  qrUrl = notifyUrl();
+
+  await loadOwner();
+  await render();
+  el('printBtn').disabled = false;
+  el('pngBtn').disabled = false;
+  if (!state.ownerName) el('showOwner').disabled = true;
+}
+
+const rerender = async () => { try { await render(); } catch (e) { setMsg('渲染失败：' + e.message); } };
+
+el('layout').addEventListener('change', () => { state.layout = el('layout').value; rerender(); });
+el('theme').addEventListener('change', () => { state.theme = el('theme').value; rerender(); });
+el('framed').addEventListener('change', () => { state.framed = el('framed').checked; rerender(); });
+el('showOwner').addEventListener('change', () => { state.showOwner = el('showOwner').checked; rerender(); });
+for (const id of ['title', 'sub', 'foot']) {
+  el(id).addEventListener('input', () => { state[id] = el(id).value; rerender(); });
+}
+el('printBtn').addEventListener('click', () => window.print());
+el('pngBtn').addEventListener('click', () => {
+  downloadPng().catch((e) => setMsg('导出失败：' + e.message));
+});
+
+boot().catch((e) => setMsg('初始化失败：' + e.message));
+</script>
+</body>
+</html>

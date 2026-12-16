@@ -1,6 +1,6 @@
 {
   "name": "movecar",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "description": "MoveCar —— 扫码挪车：基于 Cloudflare Workers 的零成本挪车通知服务",
