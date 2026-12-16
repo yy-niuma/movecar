@@ -43,6 +43,13 @@ async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat,
   );
 
   const status = delivery.ok ? 'pending' : 'failed';
+  if (!delivery.ok) {
+    // 失败明细除了落 KV，还打一行结构化日志：Workers Logs 里能直接搜 deliver_fail，
+    // 不用先翻 KV 才能知道是超时还是渠道拒收。
+    console.error(
+      JSON.stringify({ evt: 'deliver_fail', notif_id: notifId, scenario, results: delivery.results }),
+    );
+  }
   const record = {
     id: notifId,
     token: owner.token,
@@ -86,7 +93,11 @@ async function releaseDelayed(ctx, pendingId, body) {
   const waitUntilMs = notif.wait_until ? Date.parse(notif.wait_until) : 0;
   if (waitUntilMs && nowMs < waitUntilMs) {
     const remaining = Math.ceil((waitUntilMs - nowMs) / 1000);
-    return json({ detail: `还需等待 ${remaining} 秒`, remaining_seconds: remaining }, 429, ctx);
+    return json(
+      { detail: `还需等待 ${remaining} 秒`, remaining_seconds: remaining, retry_after: remaining },
+      429,
+      ctx,
+    );
   }
 
   const owner = await store.getOwner(notif.token);

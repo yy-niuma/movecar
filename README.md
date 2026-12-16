@@ -1,7 +1,7 @@
 # MoveCar · 扫码挪车
 
 [![CI](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml/badge.svg)](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-107%20passed-brightgreen)](tests/)
+[![tests](https://img.shields.io/badge/tests-116%20passed-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 扫车窗上的二维码，就能通知车主挪车。**零服务器、零成本、零账号** —— 不需要手机号，
@@ -10,7 +10,7 @@
 - 后端：单 Worker（ES module）+ Workers Static Assets，前端静态页由同一个 Worker 提供（**同源，无需配 API 域名**）
 - 存储：Cloudflare KV（绑定名 `SCAN_KV`）
 - 推送：Bark（iOS）+ 任意 https Webhook（ntfy / 自建机器人 / 企业微信机器人 …）
-- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，107 条用例 4 秒跑完
+- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，116 条用例 4 秒跑完
 
 ## 特性
 
@@ -42,7 +42,7 @@
 git clone https://github.com/yy-niuma/movecar.git
 cd movecar
 npm ci
-npm test          # 107 条单测
+npm test          # 116 条单测
 npm run lint      # ESLint
 npm run dev       # 本地起 workerd（KV 是本地模拟的）
 ```
@@ -115,16 +115,20 @@ npx --yes wrangler@4 deploy
 |---|---|---|
 | `owner:{token}` | 车主 JSON（`name` / `bark_key` / `webhook_url` / `license_plates` / `created_at`）| 无 |
 | `owner_bark:{barkKey}` | token | 无 |
-| `owner_plate:{plate}` | token | 无 |
 | `scan:{scanId}` | `{scan_id, owner_token, active, created_at}` | 无 |
 | `notif:{id}` | 通知 JSON（状态机 + 投递结果）| 默认 7 天 |
 | `notif_key:{confirmKey}` | 通知 id | 默认 7 天 |
-| `rl:hour:{ip}:{YYYY-MM-DDTHH}` | 该 IP 本小时尝试次数 | 2 小时 |
-| `rl:cd:{ip}:{token}` | 冷却截止时间（epoch 毫秒）| 冷却时长 + 60 秒 |
+| `rl:ip:{ip}` | IP 限流记录 JSON：`{h: 小时桶, n: 本小时次数, cd: {token: 冷却截止毫秒}}` | 2 小时 |
+| `rl:reg:{ip}:{hour}` | 该 IP 本小时注册次数 | 2 小时 |
 | `history:{token}` | 最近 50 条通知摘要 | 无 |
 
+> 车牌**不建索引**（没有 `owner_plate:`）：那条「防重复注册」的规则已经取消，索引只写不读。
+>
 > 车主「当天已送达次数」不单独存键：直接数 `history:<token>` 里当天 `success=1` 的条数
 > （每次投递本来就会写 history）。副作用是历史只留 50 条 ⇒ 日额度实际以 50 为上限。
+>
+> 一次带定位的通知 = **4 次 KV 写**（`notif` / `notif_key` / `history` / `rl:ip`）：
+> 小时计数和「对每位车主的冷却」合在同一个 `rl:ip` 里。免费额度 1000 写/天 ⇒ 约 250 次/天。
 
 > ⚠️ Cloudflare KV 最终一致、没有原子自增，所以限流是**软限流**：极端并发下可能多放过一两条。
 > 要硬限流得上 Durable Objects（每月最低 $5，破坏「零成本」定位），本项目明确不做。
@@ -157,7 +161,7 @@ src/
   handlers/         register · notify · status · confirm · history · scan
   lib/              config · kvstore · validate · ratelimit · channels · geocode · ids · http
 public/             静态页（index/register/confirm/qr/privacy）+ common.js + style.css + vendor/qrcode.min.js
-tests/              107 条单测（内存 KV + 假 fetch）
+tests/              116 条单测（内存 KV + 假 fetch）
 docs/               部署手册（deploy.md）
 THIRD-PARTY-LICENSES.md  随前端分发的第三方代码许可（qrcode 1.5.1, MIT）
 ```

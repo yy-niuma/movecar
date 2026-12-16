@@ -51,23 +51,35 @@ export function dayStartMs(nowMs, offsetHours = 8) {
   return Math.floor((nowMs + offsetMs) / 86_400_000) * 86_400_000 - offsetMs;
 }
 
+/** 冷却表裁剪：丢掉已过期的，只留最晚的 50 条（限制记录大小，别让 rl:ip 无限长）。 */
+function pruneCooldowns(cd, nowMs) {
+  const alive = Object.entries(cd || {}).filter(([, until]) => Number(until) > nowMs);
+  alive.sort((a, b) => Number(b[1]) - Number(a[1]));
+  return Object.fromEntries(alive.slice(0, 50));
+}
+
 /**
  * 检查是否允许发送。返回 { allowed, reason, retryAfterSec }。
+ * 次数与冷却都在这一个 `rl:ip:<ip>` 记录里（一次通知只写一个键）。
  * @param {{ip: string, ownerToken: string, nowMs: number}} args
  */
 export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) {
   const tz = cfg.timezoneOffsetHours;
-  const cooldownUntil = await store.getCooldownUntil(ip, ownerToken);
-  if (cooldownUntil > nowMs) {
+  const rec = await store.getIpRate(ip);
+
+  const until = Number(rec.cd[ownerToken] || 0);
+  if (until > nowMs) {
+    const sec = Math.ceil((until - nowMs) / 1000);
     return {
       allowed: false,
       reason: 'requester_cooldown',
-      detail: `同一位置已通知过，请 ${Math.ceil((cooldownUntil - nowMs) / 1000)} 秒后再试`,
-      retryAfterSec: Math.ceil((cooldownUntil - nowMs) / 1000),
+      detail: `同一位置已通知过，请 ${sec} 秒后再试`,
+      retryAfterSec: sec,
     };
   }
 
-  const hourly = await store.getHourlyCount(ip, hourKey(nowMs, tz));
+  // 换小时了，上个小时的计数不算
+  const hourly = rec.h === hourKey(nowMs, tz) ? rec.n : 0;
   if (hourly >= cfg.maxPerHourPerIp) {
     return {
       allowed: false,
@@ -92,17 +104,15 @@ export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) 
 }
 
 /**
- * 记账：只写 IP 维度（每小时次数 + 冷却）。车主当天额度不单独记账 ——
- * 由 countDeliveredSince 从 history 里数出来，每次通知少一次 KV 写。
+ * 记账：小时计数 + 对这位车主的冷却，一起写进 `rl:ip:<ip>`（1 次 KV 写）。
+ * 车主当天额度不单独记账 —— 由 countDeliveredSince 从 history 里数出来。
  */
 export async function recordNotifyAttempt(store, cfg, { ip, ownerToken, nowMs }) {
-  await store.incrHourlyCount(ip, hourKey(nowMs, cfg.timezoneOffsetHours));
-  await store.setCooldownUntil(
-    ip,
-    ownerToken,
-    nowMs + cfg.requesterCooldownMs,
-    Math.ceil(cfg.requesterCooldownMs / 1000) + 60,
-  );
+  const h = hourKey(nowMs, cfg.timezoneOffsetHours);
+  const rec = await store.getIpRate(ip);
+  const cd = pruneCooldowns(rec.cd, nowMs);
+  cd[ownerToken] = nowMs + cfg.requesterCooldownMs;
+  await store.setIpRate(ip, { h, n: (rec.h === h ? rec.n : 0) + 1, cd });
 }
 
 /** 注册接口的 IP 每小时上限。 */

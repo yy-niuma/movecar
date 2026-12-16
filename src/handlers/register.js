@@ -46,10 +46,6 @@ export async function handleRegister(ctx) {
 
   await store.setOwner(token, owner);
   if (bark_key) await store.setOwnerByBarkKey(bark_key, token);
-  for (const plate of plates) {
-    // 车牌索引只记最早那位车主，不覆盖（不再用它判重）
-    if (!(await store.getOwnerByPlate(plate))) await store.setOwnerPlate(plate, token);
-  }
   await store.setScan(scanId, { scan_id: scanId, owner_token: token, active: true, created_at: createdAt });
   await recordRegisterAttempt(store, cfg, { ip, nowMs });
 

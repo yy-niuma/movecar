@@ -29,8 +29,13 @@ export function json(data, status, { request, cfg } = {}) {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    // 浏览器不许猜类型（_headers 只作用于静态资源，API 响应得自己带）
+    'X-Content-Type-Options': 'nosniff',
     ...(request && cfg ? corsHeaders(request, cfg) : {}),
   };
+  // 429 带 Retry-After：客户端与中间层不用去猜多久后能重试
+  const retryAfter = status === 429 ? Math.ceil(Number(data?.retry_after)) : 0;
+  if (retryAfter > 0) headers['Retry-After'] = String(retryAfter);
   return new Response(JSON.stringify(data), { status, headers });
 }
 

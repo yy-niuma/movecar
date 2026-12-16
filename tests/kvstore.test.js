@@ -11,19 +11,21 @@ describe('KVStore 基础', () => {
     expect(() => new KVStore(undefined)).toThrow('SCAN_KV');
   });
 
-  it('owner / owner_bark / owner_plate 三套索引互相对得上', async () => {
+  it('owner / owner_bark 两套索引对得上（车牌不再建索引）', async () => {
     const now = { now: 1_700_000_000_000 };
     const { kv, store: s } = store(now);
     const owner = { token: 'tok1', name: '张三', bark_key: 'bark123456', license_plates: ['粤B12345'] };
     await s.setOwner('tok1', owner);
     await s.setOwnerByBarkKey('bark123456', 'tok1');
-    await s.setOwnerPlate('粤B12345', 'tok1');
 
     expect(await kv.get(KEYS.owner('tok1'))).toContain('张三');
     expect((await s.getOwnerByBarkKey('bark123456')).token).toBe('tok1');
-    expect((await s.getOwnerByPlate('粤B12345')).token).toBe('tok1');
-    expect(await s.getOwnerByPlate('粤B99999')).toBeNull();
     expect(await s.getOwnerByBarkKey('nope')).toBeNull();
+    // KEYS 里不应该再有车牌 / 旧限流键
+    expect(Object.keys(KEYS)).not.toContain('ownerByPlate');
+    expect(Object.keys(KEYS)).not.toContain('hourly');
+    expect(Object.keys(KEYS)).not.toContain('cooldown');
+    expect(KEYS.ipRate('1.1.1.1')).toBe('rl:ip:1.1.1.1');
   });
 
   it('坏 JSON 不抛异常，返回 null', async () => {
@@ -91,16 +93,23 @@ describe('限流计数器', () => {
     expect(await s.countDeliveredSince('tok', dayStart15)).toBe(2);
   });
 
-  it('小时计数与冷却时间独立存取', async () => {
+  it('IP 限流记录：一个键同时存小时计数与每位车主的冷却', async () => {
     const now = { now: 1_700_000_000_000 };
     const { kv, store: s } = store(now);
-    expect(await s.incrHourlyCount('1.1.1.1', '2026-12-16T05')).toBe(1);
-    expect(await s.getHourlyCount('1.1.1.1', '2026-12-16T05')).toBe(1);
-    await s.setCooldownUntil('1.1.1.1', 'tok', now.now + 300_000, 360);
-    expect(await s.getCooldownUntil('1.1.1.1', 'tok')).toBe(now.now + 300_000);
-    expect(await s.getCooldownUntil('2.2.2.2', 'tok')).toBe(0);
-    now.now += 400 * 1000;
-    expect(await kv.get(KEYS.cooldown('1.1.1.1', 'tok'))).toBeNull();
+    expect(await s.getIpRate('1.1.1.1')).toEqual({ h: '', n: 0, cd: {} });
+
+    await s.setIpRate('1.1.1.1', { h: '2026-12-16T05', n: 3, cd: { tok: now.now + 300_000 } });
+    const rec = await s.getIpRate('1.1.1.1');
+    expect(rec.n).toBe(3);
+    expect(rec.cd.tok).toBe(now.now + 300_000);
+    // 只有一个键，不是 rl:hour + rl:cd 两个
+    expect(kv.keys()).toEqual(['rl:ip:1.1.1.1']);
+    // 坏值兜底
+    await kv.put(KEYS.ipRate('2.2.2.2'), '{"h":123,"n":"x","cd":[]}');
+    expect(await s.getIpRate('2.2.2.2')).toEqual({ h: '', n: 0, cd: {} });
+    // 2 小时后自然过期
+    now.now += 2 * 3600 * 1000;
+    expect(await kv.get(KEYS.ipRate('1.1.1.1'))).toBeNull();
   });
 });
 

@@ -4,25 +4,27 @@
  * key 前缀就是数据契约，改它等于数据迁移，动之前先看这份清单：
  *   owner:<token>                  —— 车主记录（JSON）
  *   owner_bark:<barkKey>           —— Bark Key → token 索引
- *   owner_plate:<plate>            —— 车牌 → token 索引（防同一车牌被重复注册）
  *   scan:<scanId>                  —— 二维码 → 车主
  *   notif:<id>                     —— 通知记录（带 TTL）
  *   notif_key:<confirmKey>         —— 确认 key → 通知 id
- *   rl:hour:<ip>:<YYYY-MM-DDTHH>   —— 请求方 IP 每小时的发送次数
- *   rl:cd:<ip>:<token>             —— 请求方对同一车主的冷却截止时间
+ *   rl:ip:<ip>                     —— 请求方 IP 的限流记录（JSON：{h, n, cd:{token:until}}）
  *   rl:reg:<ip>:<hour>             —— 每个 IP 每小时的注册次数（注册限流）
  *   history:<token>                —— 车主最近 50 条通知摘要
+ *
+ * ⚠️ `rl:ip:` 把「每小时次数」和「对每位车主的冷却」合在同一个键里：原来一次通知
+ * 要写 rl:hour + rl:cd 两个键，现在只要一个。KV 免费额度 1000 写/天，写次数就是容量。
+ *
+ * ⚠️ 车牌不再建索引：`owner_plate:` 曾经用来「防同一车牌重复注册」，但那条规则已经取消
+ * （硬拒挡不住占坑，反而变成探测口子）。索引只写不读，纯属浪费写额度，已删除。
  */
 
 export const KEYS = {
   owner: (token) => `owner:${token}`,
   ownerByBark: (barkKey) => `owner_bark:${barkKey}`,
-  ownerByPlate: (plate) => `owner_plate:${plate}`,
   scan: (scanId) => `scan:${scanId}`,
   notif: (id) => `notif:${id}`,
   notifKey: (key) => `notif_key:${key}`,
-  hourly: (ip, hour) => `rl:hour:${ip}:${hour}`,
-  cooldown: (ip, token) => `rl:cd:${ip}:${token}`,
+  ipRate: (ip) => `rl:ip:${ip}`,
   bucket: (bucket, ip, hour) => `rl:${bucket}:${ip}:${hour}`,
   history: (token) => `history:${token}`,
 };
@@ -77,17 +79,6 @@ export class KVStore {
     await this.kv.put(KEYS.ownerByBark(barkKey), token);
   }
 
-  /** 车牌 → 车主（车牌唯一，重复注册在这里被拒）。 */
-  async getOwnerByPlate(plate) {
-    const token = await this.kv.get(KEYS.ownerByPlate(plate));
-    return token ? this.getOwner(token) : null;
-  }
-
-  /** 写车牌索引。 */
-  async setOwnerPlate(plate, token) {
-    await this.kv.put(KEYS.ownerByPlate(plate), token);
-  }
-
   // ── 二维码（scan） ─────────────────────────────────
   async getScan(scanId) {
     if (!scanId) return null;
@@ -124,18 +115,20 @@ export class KVStore {
     return list.filter((e) => e.success === 1 && Date.parse(e.pushed_at) >= sinceMs).length;
   }
 
-  // ── 计数与限流 ─────────────────────────────────────
-  async getHourlyCount(ip, hour) {
-    const val = await this.kv.get(KEYS.hourly(ip, hour));
-    return val ? Number.parseInt(val, 10) || 0 : 0;
+  // ── 限流计数 ─────────────────────────────────────
+  /** IP 限流记录：{h: 小时桶, n: 本小时发送次数, cd: {<token>: 冷却截止毫秒}}。 */
+  async getIpRate(ip) {
+    const rec = await this.#getJson(KEYS.ipRate(ip));
+    if (!rec || typeof rec !== 'object') return { h: '', n: 0, cd: {} };
+    return {
+      h: typeof rec.h === 'string' ? rec.h : '',
+      n: Number.isFinite(rec.n) ? rec.n : 0,
+      cd: rec.cd && typeof rec.cd === 'object' && !Array.isArray(rec.cd) ? rec.cd : {},
+    };
   }
 
-  async incrHourlyCount(ip, hour) {
-    const key = KEYS.hourly(ip, hour);
-    const val = await this.kv.get(key);
-    const next = (val ? Number.parseInt(val, 10) || 0 : 0) + 1;
-    await this.kv.put(key, String(next), ttlOption(2 * 3600));
-    return next;
+  async setIpRate(ip, rec, ttlSeconds = 2 * 3600) {
+    await this.kv.put(KEYS.ipRate(ip), JSON.stringify(rec), ttlOption(ttlSeconds));
   }
 
   /** 通用桶计数（注册限流用）：rl:<bucket>:<ip>:<hour>，2 小时自然过期。 */
@@ -150,15 +143,6 @@ export class KVStore {
     const next = (val ? Number.parseInt(val, 10) || 0 : 0) + 1;
     await this.kv.put(key, String(next), ttlOption(ttlSeconds));
     return next;
-  }
-
-  async getCooldownUntil(ip, token) {
-    const val = await this.kv.get(KEYS.cooldown(ip, token));
-    return val ? Number.parseInt(val, 10) || 0 : 0;
-  }
-
-  async setCooldownUntil(ip, token, untilMs, ttlSeconds) {
-    await this.kv.put(KEYS.cooldown(ip, token), String(untilMs), ttlOption(ttlSeconds));
   }
 
   // ── 历史 ──────────────────────────────────────────

@@ -1,5 +1,5 @@
 import { readConfig } from './lib/config.js';
-import { json, preflight } from './lib/http.js';
+import { json, originAllowed, preflight } from './lib/http.js';
 import { KVStore } from './lib/kvstore.js';
 import { clientIp } from './lib/ratelimit.js';
 import { memLimitAllowed } from './lib/memlimit.js';
@@ -86,6 +86,20 @@ export function createApp({ env = {}, fetchImpl = fetch, now = () => Date.now() 
       const country = (request.headers.get('CF-IPCountry') || '').toUpperCase();
       if (!cfg.allowedCountries.includes(country)) {
         return json({ detail: '仅限中国地区访问' }, 403, ctx);
+      }
+    }
+
+    // 跨站「简单请求」防护：浏览器跨站发 application/x-www-form-urlencoded 或 text/plain 的 POST
+    // 不触发 preflight，能直接把请求打进写接口、烧掉当天 KV 写额度。所以写接口要求：
+    //   带 Content-Type 时必须是 application/json；带 Origin 时必须在白名单里。
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      const contentType = (request.headers.get('Content-Type') || '').toLowerCase();
+      if (contentType && !contentType.startsWith('application/json')) {
+        return json({ detail: 'Content-Type 必须是 application/json' }, 415, ctx);
+      }
+      const origin = request.headers.get('Origin');
+      if (origin && !originAllowed(origin, request.url, cfg)) {
+        return json({ detail: '来源不被允许' }, 403, ctx);
       }
     }
 

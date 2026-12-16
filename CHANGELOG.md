@@ -1,5 +1,26 @@
 # 更新日志
 
+## 1.0.5（2026-12-16）
+
+省额度 + 补防护：
+
+- **限流键合并**：`rl:hour:<ip>:<hour>` + `rl:cd:<ip>:<token>` 合成一个 `rl:ip:<ip>`
+  （JSON：`{h, n, cd:{token:until}}`）。带定位的通知 **5 写 → 4 写**，延迟释放路径 6 写 → 5 写；
+  冷却表写时裁剪（丢过期、最多留 50 条），别让记录无限长。
+- **删掉 `owner_plate:` 索引**：这条「防同一车牌重复注册」的规则早就取消了，索引只写不读 ——
+  纯浪费写额度。现在一次注册固定 4 次写（`owner` / `owner_bark` / `scan` / `rl:reg`），
+  不再随车牌数量上涨。
+- **跨站「简单请求」防护**：浏览器跨站发 `text/plain` / 表单的 POST 不触发 preflight，
+  能直接打写接口烧额度。现在写接口要求 `Content-Type: application/json`（否则 415），
+  带 `Origin` 时必须在白名单内（否则 403）；GET 读接口不受影响。
+- **响应头**：所有 API 响应加 `X-Content-Type-Options: nosniff`（`_headers` 只管静态资源）；
+  429 带 `Retry-After`（取 JSON 里的 `retry_after`，延迟释放的「还需等待 N 秒」也补了该字段）。
+- **投递失败留痕**：渠道全失败时打一行结构化日志 `{"evt":"deliver_fail","notif_id":…,"results":…}`，
+  在 Workers Logs 里直接搜得到，不用先翻 KV 才知道是超时还是渠道拒收。
+- 新增 `tests/hardening.test.js`（10 条）：一次通知只写 4 个键、冷却表裁剪、415/403/同源放行、
+  nosniff、`Retry-After` 与 JSON 一致、失败日志与 KV 记录一致。
+- 测试 107 → 116 条。
+
 ## 1.0.4（2026-12-16）
 
 批次 C（打磨）：

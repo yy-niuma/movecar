@@ -108,5 +108,5 @@ npx --yes wrangler@4 dev --port 8790 \
 
 - 重新 `npx --yes wrangler@4 deploy` 就是升级；KV 结构向后兼容，不用改数据。
 - 回滚到上一个版本：`npx --yes wrangler@4 rollback`。
-- 清掉某位车主的数据：删 KV 里 `owner:<token>`、`owner_plate:<车牌>`、`owner_bark:<key>`、
+- 清掉某位车主的数据：删 KV 里 `owner:<token>`、`owner_bark:<key>`、
   `scan:<scanId>`、`history:<token>`；通知记录会按 TTL 自然过期。

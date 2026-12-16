@@ -14,18 +14,16 @@ describe('POST /api/register', () => {
     expect(r.data.channels).toEqual(['bark']);
   });
 
-  it('KVStore 必须定义 getOwnerByPlate / setOwnerPlate', () => {
-    for (const name of ['getOwnerByPlate', 'setOwnerPlate']) {
-      expect(typeof KVStore.prototype[name]).toBe('function');
-    }
-  });
-
-  it('写入 owner_plate: 索引，且能按车牌反查', async () => {
+  it('注册只写 4 个 KV 键，其中没有 owner_plate:（车牌索引已删，省写额度）', async () => {
     const h = makeHarness();
     const { token } = await registerOwner(h);
-    expect(await h.kv.get(KEYS.ownerByPlate('粤B12345'))).toBe(token);
-    const store = new KVStore(h.kv);
-    expect((await store.getOwnerByPlate('粤B12345')).token).toBe(token);
+    const keys = h.kv.keys();
+    expect(keys.length).toBe(4);
+    expect(keys.filter((k) => k.startsWith('owner_plate:'))).toEqual([]);
+    expect(keys.filter((k) => k === `owner:${token}`).length).toBe(1);
+    expect(keys.filter((k) => k.startsWith('rl:reg:')).length).toBe(1);
+    // 车牌只存在 owner 记录里
+    expect((await new KVStore(h.kv).getOwner(token)).license_plates).toEqual(['粤B12345']);
   });
 
   it('同一车牌可被多位车主注册，且响应完全一致（没有「车牌在不在用」的探测口子）', async () => {
@@ -41,8 +39,10 @@ describe('POST /api/register', () => {
     expect(second.data.token).not.toBe(first.token);
     expect(second.data.scan_id).not.toBe(first.scanId);
     expect(Object.keys(second.data).sort()).toEqual(['channels', 'message', 'name', 'scan_id', 'token']);
-    // 车牌索引保留最早那位车主，不被覆盖
-    expect(await h.kv.get(KEYS.ownerByPlate('粤B12345'))).toBe(first.token);
+    // 两个二维码各自解析回自己的车主，互不干扰
+    const store = new KVStore(h.kv);
+    expect((await store.getScan(first.scanId)).owner_token).toBe(first.token);
+    expect((await store.getScan(second.data.scan_id)).owner_token).toBe(second.data.token);
   });
 
   it('同一 IP 每小时注册次数上限，被挡的请求不写 KV', async () => {
@@ -75,12 +75,10 @@ describe('POST /api/register', () => {
     expect(r.data.detail).toContain('Bark Key');
   });
 
-  it('一个车主可绑多个车牌（每个都建索引），也支持新能源 8 位车牌', async () => {
+  it('一个车主可绑多个车牌（存在 owner 记录里），也支持新能源 8 位车牌', async () => {
     const h = makeHarness();
     const { token } = await registerOwner(h, { license_plates: ['粤B12345', '粤BD12345', '京A00001'] });
-    for (const plate of ['粤B12345', '粤BD12345', '京A00001']) {
-      expect(await h.kv.get(KEYS.ownerByPlate(plate))).toBe(token);
-    }
+    expect((await new KVStore(h.kv).getOwner(token)).license_plates).toEqual(['粤B12345', '粤BD12345', '京A00001']);
   });
 
   it('缺 name / 缺车牌 / 车牌格式错都返回 400 且不写 KV', async () => {

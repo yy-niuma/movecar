@@ -1,6 +1,6 @@
 {
   "name": "movecar",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
   "description": "MoveCar —— 扫码挪车：基于 Cloudflare Workers 的零成本挪车通知服务",
@@ -16,7 +16,14 @@
   "engines": {
     "node": ">=22"
   },
-  "keywords": ["cloudflare-workers", "kv", "bark", "webhook", "move-car", "qrcode"],
+  "keywords": [
+    "cloudflare-workers",
+    "kv",
+    "bark",
+    "webhook",
+    "move-car",
+    "qrcode"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
