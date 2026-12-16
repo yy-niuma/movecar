@@ -1,0 +1,139 @@
+/**
+ * 输入校验与归一化。
+ *
+ * 校验全部在服务端做（前端校验只是体验，不能当防线）：bark_key 格式、
+ * webhook 必须 https、车牌正则 + 数量上限、message 长度、坐标范围。每次都有单测。
+ */
+
+export const VALID_SCENARIOS = new Set([
+  '小区', '商场', '路边', '停车场出口', '地下车库', '医院/学校', '景区', '加油站', '其他',
+]);
+
+export const SCENARIO_DEFAULT_URGENCY = {
+  小区: 'low',
+  商场: 'low',
+  路边: 'high',
+  停车场出口: 'critical',
+  地下车库: 'low',
+  '医院/学校': 'critical',
+  景区: 'low',
+  加油站: 'high',
+  其他: 'low',
+};
+
+/** 推送声音档位（前端 urgency 按钮的取值就是这三档） */
+export const SOUNDS = {
+  critical: { sound: 'alarm', icon: '🔴' },
+  high: { sound: 'anticipate', icon: '🟡' },
+  warning: { sound: 'static', icon: '🟢' },
+  low: { sound: 'static', icon: '⚪' },
+  default: { sound: 'static', icon: '🔔' },
+};
+
+export const URGENCY_LEVELS = new Set(Object.keys(SOUNDS));
+
+// 省份简称 + 发牌机关字母 + 5~6 位（新能源 6 位）
+export const PLATE_RE = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-Z][A-Z0-9]{4,6}$/;
+export const BARK_KEY_RE = /^[A-Za-z0-9_-]{6,64}$/;
+
+export function normalizePlate(raw) {
+  return String(raw ?? '').toUpperCase().replace(/[\s.·\-_]/g, '');
+}
+
+/** 车主可能直接粘贴 `https://api.day.app/xxxx`，这里抽出 key 部分。 */
+export function normalizeBarkKey(raw) {
+  const value = String(raw ?? '').trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) {
+    const parts = value.split('/').filter(Boolean);
+    return parts[parts.length - 1] || '';
+  }
+  return value;
+}
+
+function stripControl(text) {
+  // eslint-disable-next-line no-control-regex
+  return String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+}
+
+export function sanitizeText(raw, maxLen) {
+  const text = stripControl(raw);
+  return text.length > maxLen ? text.slice(0, maxLen) : text;
+}
+
+export function validateRegister(body, cfg) {
+  // 名字会进推送文案、二维码徽标、确认页 —— 一律去掉尖括号/引号/反引号，
+  // 这样即使前端哪天误用 innerHTML 也不会被注入。
+  const name = sanitizeText(body?.name, 24).replace(/[<>"'`]/g, '');
+  if (!name) return { ok: false, error: '请填写称呼（1~24 个字）' };
+
+  const bark_key = normalizeBarkKey(body?.bark_key ?? body?.barkKey);
+  const webhook_url = sanitizeText(body?.webhook_url, 300);
+
+  if (!bark_key && !webhook_url) {
+    return { ok: false, error: '需要一个通知渠道：Bark Key 或 Webhook 地址（至少填一个）' };
+  }
+  if (bark_key && !BARK_KEY_RE.test(bark_key)) {
+    return { ok: false, error: 'Bark Key 格式不对（6~64 位字母数字）' };
+  }
+  if (webhook_url) {
+    let parsed;
+    try {
+      parsed = new URL(webhook_url);
+    } catch {
+      return { ok: false, error: 'Webhook 地址不是合法 URL' };
+    }
+    if (parsed.protocol !== 'https:') {
+      return { ok: false, error: 'Webhook 地址必须是 https' };
+    }
+  }
+
+  const rawPlates = Array.isArray(body?.license_plates) ? body.license_plates : [];
+  if (rawPlates.length === 0) return { ok: false, error: '请至少填写一个车牌号' };
+  const plates = [...new Set(rawPlates.map(normalizePlate).filter(Boolean))];
+  if (plates.length > cfg.maxPlates) {
+    return { ok: false, error: `最多绑定 ${cfg.maxPlates} 个车牌` };
+  }
+  for (const plate of plates) {
+    if (!PLATE_RE.test(plate)) return { ok: false, error: `车牌格式不对：${plate}` };
+  }
+
+  return { ok: true, value: { name, bark_key, webhook_url, plates } };
+}
+
+export function validateNotify(body, cfg) {
+  const scenario = sanitizeText(body?.scenario, 20);
+  if (!VALID_SCENARIOS.has(scenario)) {
+    return { ok: false, error: '无效场景，请从预设选项中选择' };
+  }
+
+  const urgencyRaw = sanitizeText(body?.urgency, 12);
+  const urgency = URGENCY_LEVELS.has(urgencyRaw)
+    ? urgencyRaw
+    : SCENARIO_DEFAULT_URGENCY[scenario] || 'low';
+
+  const message = sanitizeText(body?.message, 120);
+
+  const carPlateRaw = normalizePlate(body?.car_plate ?? '');
+  const car_plate = carPlateRaw && PLATE_RE.test(carPlateRaw) ? carPlateRaw : '';
+
+  const lat = Number(body?.user_lat ?? 0);
+  const lon = Number(body?.user_lon ?? 0);
+  const latOk = Number.isFinite(lat) && Math.abs(lat) <= 90 && lat !== 0;
+  const lonOk = Number.isFinite(lon) && Math.abs(lon) <= 180 && lon !== 0;
+
+  return {
+    ok: true,
+    value: {
+      scenario,
+      urgency,
+      message,
+      car_plate,
+      // 坐标要不就是一整组，要不就都没有（只给一半视为没有定位）
+      hasLocation: latOk && lonOk,
+      user_lat: latOk && lonOk ? lat : 0,
+      user_lon: latOk && lonOk ? lon : 0,
+      maxPlates: cfg.maxPlates,
+    },
+  };
+}

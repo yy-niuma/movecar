@@ -1,0 +1,34 @@
+{
+  "name": "movecar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MoveCar —— 扫码挪车：基于 Cloudflare Workers 的零成本挪车通知服务",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yy-niuma/movecar.git"
+  },
+  "homepage": "https://github.com/yy-niuma/movecar#readme",
+  "bugs": {
+    "url": "https://github.com/yy-niuma/movecar/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": ["cloudflare-workers", "kv", "bark", "webhook", "move-car", "qrcode"],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "deploy:dry": "npx --yes wrangler@4 deploy --dry-run --outdir=.wrangler-dry",
+    "deploy": "npx --yes wrangler@4 deploy",
+    "dev": "npx --yes wrangler@4 dev"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.15.0",
+    "eslint": "^9.15.0",
+    "globals": "^15.12.0",
+    "vitest": "^3.0.0"
+  }
+}

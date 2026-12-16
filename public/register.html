@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>车主注册</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .card { padding: 36px 32px; max-width: 480px; }
+
+  /* Bark 指引 */
+  .bark-guide { background: #f8f7ff; border: 1px solid #e0dcff; border-radius: 12px; padding: 14px 16px; margin-bottom: 20px; }
+  .bark-guide-title { font-size: 13px; font-weight: 700; color: #667eea; margin-bottom: 8px; display: flex; align-items: center; gap: 5px; }
+  .bark-guide ol { font-size: 12px; color: #666; padding-left: 18px; line-height: 1.8; }
+  .bark-guide ol a { color: #667eea; text-decoration: none; }
+
+  /* 车牌列表 */
+  .plate-section { margin-bottom: 20px; }
+  .plate-label { font-size: 14px; color: #444; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .plate-label .add-btn { font-size: 13px; background: #f0f0f0; border: none; border-radius: 8px; padding: 4px 12px; cursor: pointer; color: #667eea; font-weight: 600; }
+  .plate-list { display: flex; flex-direction: column; gap: 10px; }
+  .plate-item { background: #f8f7ff; border: 1.5px solid #e0dcff; border-radius: 12px; padding: 14px 14px 10px; position: relative; }
+  .plate-item .remove-btn { position: absolute; top: 8px; right: 10px; background: none; border: none; color: #e74c3c; font-size: 18px; cursor: pointer; line-height: 1; padding: 0; }
+  .plate-hint { font-size: 11px; color: #999; margin-top: 6px; min-height: 14px; }
+  .ev-toggle { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: #888; cursor: pointer; }
+  .ev-toggle input { width: auto; }
+
+  /* 结果页 */
+  .divider { border: none; border-top: 1px solid #eee; margin: 16px 0; }
+  .qr-preview { margin: 16px auto; }
+  .hint-text { font-size: 13px; color: #999; line-height: 1.6; }
+  .hint-text strong { color: #667eea; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="formView">
+    <div class="hero">
+      <div class="hero-icon">🚗</div>
+      <h1>车主注册</h1>
+      <p class="subtitle">绑定车牌与 Bark Key，生成挪车二维码</p>
+    </div>
+
+    <div class="bark-guide">
+      <div class="bark-guide-title">📱 如何获取 Bark Key？</div>
+      <ol>
+        <li>在 iPhone 下载 <strong>Bark</strong> App</li>
+        <li>打开 Bark → 点击底部 <strong>发送</strong> → 复制地址栏中的 Key</li>
+        <li>Key 格式类似：<code>https://api.day.app/XXXXXXXX</code></li>
+        <li>将整个地址填入下方表单即可</li>
+      </ol>
+    </div>
+
+    <form id="regForm">
+      <div class="form-group">
+        <label>您的称呼</label>
+        <input type="text" id="name" placeholder="如：张先生 / 李女士" required>
+      </div>
+
+      <div class="plate-section">
+        <div class="plate-label">
+          <span>车牌号（可添加多辆）</span>
+          <button type="button" class="add-btn" id="addPlateBtn">+ 添加车辆</button>
+        </div>
+        <div class="plate-list" id="plateList"></div>
+      </div>
+
+      <div class="form-group">
+        <label>Bark Key（iOS 推送）</label>
+        <input type="text" id="bark_key" placeholder="粘贴 Bark 地址，如 https://api.day.app/XXXXXX">
+        <p class="hint">iPhone 车主填这个。整条地址粘贴进来就行（程序会自动取出设备码）。</p>
+      </div>
+
+      <div class="form-group">
+        <label>Webhook 地址（可选 · 安卓也能收）</label>
+        <input type="text" id="webhook_url" placeholder="https://ntfy.sh/你的主题 或 自建机器人地址">
+        <p class="hint">Bark 和 Webhook 至少填一个。安卓手机没有 Bark，可以填任意接受 JSON POST 的 https 地址。</p>
+      </div>
+      <button type="submit" class="submit-btn" id="submitBtn">注册并生成二维码</button>
+      <div class="msg" id="msg"></div>
+    </form>
+  </div>
+
+  <div class="result-view" id="resultView" style="display:none">
+    <div class="check-icon">✅</div>
+    <h2>注册成功！</h2>
+    <div class="token-box">
+      <div class="label">您的 Token（请妥善保存）</div>
+      <div class="token" id="tokenDisplay"></div>
+    </div>
+    <div class="qr-preview" id="qrPreview"></div>
+    <div class="action-btns">
+      <button class="action-btn primary" id="goQrBtn">🎯 生成/下载二维码</button>
+      <button class="action-btn secondary" id="copyTokenBtn">📋 复制 Token</button>
+    </div>
+    <hr class="divider">
+    <p class="hint-text">
+      将二维码打印后放在车窗处<br>
+      有人扫码即可一键通知您挪车
+    </p>
+    <button class="back-btn reg-again-btn" id="regAgainBtn">← 重新注册</button>
+  </div>
+</div>
+
+<script src="vendor/qrcode.min.js"></script>
+<script src="common.js"></script>
+<script>
+const API_BASE = ''; // 同源部署（Worker Assets）：用相对路径，不再硬编码域名
+const PROVINCES = ['京','津','沪','渝','冀','豫','云','辽','黑','湘','皖','鲁','新','苏','浙','赣','鄂','桂','甘','晋','蒙','陕','吉','闽','贵','粤','青','藏','川','宁','琼'];
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'.split('');
+const DIGITS = '0123456789'.split('');
+
+let plateCounter = 0;
+
+function sel(width) {
+  const s = document.createElement('select');
+  s.style.cssText = 'width:' + width + ';';
+  return s;
+}
+
+function plateInput(width, maxlen) {
+  const i = document.createElement('input');
+  i.type = 'text';
+  i.maxLength = maxlen;
+  i.style.cssText = 'width:' + width + ';text-align:center;font-size:14px;font-weight:600;padding:8px 2px;border:1.5px solid #d0c8ff;border-radius:8px;outline:none;color:#888;';
+  i.inputMode = 'text';
+  i.autocomplete = 'off';
+  i.addEventListener('input', () => { i.value = i.value.toUpperCase(); });
+  return i;
+}
+
+function addOptions(s, opts) {
+  opts.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; s.appendChild(o); });
+}
+
+function buildPlateRow(idx) {
+  const row = document.createElement('div');
+  row.className = 'plate-row';
+  row.dataset.idx = idx;
+
+  const p1 = sel('42px');
+  addOptions(p1, PROVINCES);
+
+  const p2 = sel('36px');
+  addOptions(p2, LETTERS);
+
+  const mid = document.createElement('span');
+  mid.className = 'plate-sep';
+  mid.textContent = '·';
+
+  const ps3 = plateInput('30px', 1);
+  const ps4 = plateInput('30px', 1);
+  const ps5 = plateInput('30px', 1);
+  const ps6 = plateInput('30px', 1);
+  const ps7 = plateInput('30px', 1);
+  const ps8 = plateInput('30px', 1);
+  ps8.placeholder = '新能源';
+
+  row.appendChild(p1);
+  row.appendChild(p2);
+  row.appendChild(mid);
+  row.appendChild(ps3);
+  row.appendChild(ps4);
+  row.appendChild(ps5);
+  row.appendChild(ps6);
+  row.appendChild(ps7);
+  row.appendChild(ps8);
+
+  return { row, p1, p2, ps3, ps4, ps5, ps6, ps7, ps8 };
+}
+
+function createPlateItem() {
+  plateCounter++;
+  const idx = plateCounter;
+  const item = document.createElement('div');
+  item.className = 'plate-item';
+  item.dataset.idx = idx;
+
+  const { row, p1, p2, ps3, ps4, ps5, ps6, ps7, ps8 } = buildPlateRow(idx);
+  item.appendChild(row);
+
+  if (plateCounter > 1) {
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'remove-btn';
+    rm.textContent = '✕';
+    rm.title = '删除此车牌';
+    rm.onclick = () => item.remove();
+    item.appendChild(rm);
+  }
+
+  const hint = document.createElement('p');
+  hint.className = 'plate-hint';
+  hint.textContent = '当前车牌：——';
+  item.appendChild(hint);
+
+  function updateHint() {
+    const plate = p1.value + p2.value + ps3.value + ps4.value + ps5.value + ps6.value + ps7.value + (ps8.value || '');
+    if (p1.value && p2.value) {
+      const isEv = ps8.value ? '（新能源）' : '（汽油车）';
+      hint.textContent = '当前车牌：' + plate + ' ' + isEv;
+    } else {
+      hint.textContent = '当前车牌：——';
+    }
+  }
+
+  [p1, p2, ps3, ps4, ps5, ps6, ps7, ps8].forEach(s => s.addEventListener('change', updateHint));
+  return item;
+}
+
+function getAllPlates() {
+  const items = document.querySelectorAll('.plate-item');
+  const plates = [];
+  items.forEach(item => {
+    const row = item.querySelector('.plate-row');
+    const selects = row.querySelectorAll('select');
+    const inputs = row.querySelectorAll('input');
+    const p1 = selects[0], p2 = selects[1];
+    const all = [...selects, ...inputs].sort((a, b) => a.offsetLeft - b.offsetLeft);
+    const ps3 = all[2], ps4 = all[3], ps5 = all[4], ps6 = all[5], ps7 = all[6], ps8 = all[7];
+    if (p1.value && p2.value) {
+      let plate = p1.value + p2.value + (ps3?.value||'') + (ps4?.value||'') + (ps5?.value||'') + (ps6?.value||'') + (ps7?.value||'');
+      if (ps8 && ps8.style.display !== 'none' && ps8.value) plate += ps8.value;
+      plates.push(plate);
+    }
+  });
+  return plates;
+}
+
+document.getElementById('plateList').appendChild(createPlateItem());
+
+document.getElementById('addPlateBtn').addEventListener('click', () => {
+  document.getElementById('plateList').appendChild(createPlateItem());
+});
+
+let savedToken = '';
+let savedScanId = '';
+
+document.getElementById('regForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = '注册中...';
+  msg.textContent = '';
+  msg.className = 'msg';
+
+  const plates = getAllPlates();
+  if (plates.length === 0) {
+    showErr('请至少填写一个完整车牌号');
+    btn.disabled = false;
+    btn.textContent = '注册并生成二维码';
+    return;
+  }
+  // 车牌格式校验
+  const PLATE_RE = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-Z][A-Z0-9]{5,6}$/;
+  const invalid = plates.find(p => !PLATE_RE.test(p));
+  if (invalid) {
+    showErr('车牌格式错误：' + invalid);
+    btn.disabled = false;
+    btn.textContent = '注册并生成二维码';
+    return;
+  }
+
+  try {
+    const resp = await fetch(API_BASE + '/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: document.getElementById('name').value,
+        license_plates: plates,
+        // v2：后端自己会从整条 Bark 地址里取设备码（见 src/lib/validate.js::normalizeBarkKey）
+        bark_key: document.getElementById('bark_key').value.trim(),
+        webhook_url: (document.getElementById('webhook_url')?.value || '').trim(),
+      }),
+    });
+    const data = await resp.json();
+    if (resp.ok) {
+      savedToken = data.token;
+      savedScanId = data.scan_id || '';
+      document.getElementById('tokenDisplay').textContent = savedToken;
+      document.getElementById('formView').style.display = 'none';
+      document.getElementById('resultView').style.display = 'block';
+      const notifyUrl = `${location.origin}/index.html?scan_id=${savedScanId}`;
+      const qrDiv = document.getElementById('qrPreview');
+      qrDiv.innerHTML = '';
+      QRCode.toCanvas(notifyUrl, { width: 160 }, (err, canvas) => {
+        if (!err) { canvas.style.borderRadius = '8px'; qrDiv.appendChild(canvas); }
+      });
+    } else {
+      showErr(data.detail || '注册失败');
+    }
+  } catch {
+    showErr('网络错误，请稍后重试');
+  }
+  btn.disabled = false;
+  btn.textContent = '注册并生成二维码';
+});
+
+document.getElementById('copyTokenBtn').addEventListener('click', () => {
+  if (!savedToken || !navigator.clipboard) return;
+  navigator.clipboard.writeText(savedToken).then(() => {
+    const btn = document.getElementById('copyTokenBtn');
+    btn.textContent = '✅ 已复制';
+    setTimeout(() => btn.textContent = '📋 复制 Token', 1500);
+  });
+});
+
+document.getElementById('goQrBtn').addEventListener('click', () => {
+  window.location.href = '/qr.html?scan_id=' + encodeURIComponent(savedScanId);
+});
+
+document.getElementById('regAgainBtn').addEventListener('click', () => {
+  document.getElementById('resultView').style.display = 'none';
+  document.getElementById('formView').style.display = 'block';
+  document.getElementById('regForm').reset();
+  plateCounter = 0;
+  const list = document.getElementById('plateList');
+  list.innerHTML = '';
+  list.appendChild(createPlateItem());
+  savedToken = '';
+  savedScanId = '';
+});
+</script>
+<p style="text-align:center;font-size:12px;padding:14px 0 26px"><a href="privacy.html" style="color:#999;text-decoration:none">隐私说明：我们存了什么、存多久</a></p>
+</body>
+</html>

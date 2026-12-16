@@ -1,0 +1,23 @@
+{
+  "name": "movecar",
+  "main": "src/index.js",
+  "compatibility_date": "2026-04-09",
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "none"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SCAN_KV",
+      "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+    }
+  ],
+  "vars": {
+    "MAX_PER_DAY": "20",
+    "NO_LOCATION_DELAY_MS": "30000",
+    "REQUESTER_COOLDOWN_MS": "300000",
+    "MAX_PER_HOUR_PER_IP": "20",
+    "ALLOW_COUNTRIES": "CN,HK,MO,TW"
+  }
+}

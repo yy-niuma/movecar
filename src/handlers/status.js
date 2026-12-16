@@ -1,0 +1,62 @@
+import { json } from '../lib/http.js';
+
+/**
+ * GET /api/status/{id} —— 纯读，**不发任何推送**。
+ *
+ * 为什么必须纯读：预取 / 爬虫 / 浏览器预加载都可能打这个 GET，一旦它顺手发推送，
+ * 通知就会在车主准备好之前被提前发出去。推送只由 POST /api/notify {pending_id}
+ * 触发（见 handlers/notify.js）。
+ */
+export async function handleStatus(ctx, id) {
+  const notif = await ctx.store.getNotification(id);
+  if (!notif) return json({ detail: '通知不存在' }, 404, ctx);
+
+  const base = {
+    status: notif.status,
+    scenario: notif.scenario,
+    message: notif.message || '',
+    submitted_at: notif.submitted_at || '',
+    car_plate: notif.car_plate || '',
+    urgency: notif.urgency || '',
+    requester_lat: notif.requester_lat || 0,
+    requester_lon: notif.requester_lon || 0,
+  };
+
+  if (notif.status === 'waiting_confirmation' && notif.wait_until) {
+    const remaining = Math.max(0, Math.ceil((Date.parse(notif.wait_until) - ctx.nowMs) / 1000));
+    return json(
+      {
+        ...base,
+        can_send_at: notif.wait_until,
+        remaining_seconds: remaining,
+        ready_to_send: remaining === 0,
+      },
+      200,
+      ctx,
+    );
+  }
+
+  return json(base, 200, ctx);
+}
+
+/**
+ * GET /api/status/key/{key} —— 确认页用的公开信息（确认 key 本身就是凭据）。
+ * 不含 token、不含车主联系方式。
+ */
+export async function handleStatusByKey(ctx, key) {
+  const notif = await ctx.store.getNotificationByKey(key);
+  if (!notif) return json({ status: 'not_found' }, 404, ctx);
+  return json(
+    {
+      status: notif.status,
+      scenario: notif.scenario || '',
+      message: notif.message || '',
+      submitted_at: notif.submitted_at || '',
+      car_plate: notif.car_plate || '',
+      requester_lat: notif.requester_lat || 0,
+      requester_lon: notif.requester_lon || 0,
+    },
+    200,
+    ctx,
+  );
+}

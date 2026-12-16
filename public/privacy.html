@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>隐私说明 - 扫码挪车</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .privacy { max-width: 720px; margin: 0 auto; padding: 24px 18px 48px; line-height: 1.75; color: #333; }
+  .privacy h1 { font-size: 22px; margin: 8px 0 18px; }
+  .privacy h2 { font-size: 16px; margin: 24px 0 8px; color: #1a1a2e; }
+  .privacy p, .privacy li { font-size: 14px; color: #555; }
+  .privacy ul { padding-left: 20px; }
+  .privacy code { background: #f4f4f8; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .privacy .back { display: inline-block; margin-top: 28px; color: #667eea; text-decoration: none; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="privacy">
+  <h1>隐私说明</h1>
+  <p>扫码挪车不收集手机号，也不需要注册账号。下面是它到底存了什么、存多久。</p>
+
+  <h2>车主注册时存什么</h2>
+  <ul>
+    <li>你填的<strong>称呼</strong>（如「张先生」）</li>
+    <li>你填的<strong>车牌号</strong>（只用于防止同一车牌被别人重复注册）</li>
+    <li>你的<strong>推送渠道</strong>：Bark Key 或 Webhook 地址（用来把提醒送到你手机上）</li>
+    <li>一枚随机生成的<strong>二维码编号</strong>（印在车窗的码里）</li>
+  </ul>
+  <p>以上数据存在 Cloudflare KV 里，<strong>不对外公开</strong>：扫码的人只能看到「这个码有效」和你填的称呼，看不到你的车牌、也拿不到你的推送地址。</p>
+
+  <h2>有人扫码时存什么</h2>
+  <ul>
+    <li>他选的场景（小区 / 路边 / 停车场出口……）和留言</li>
+    <li>他主动授权提供的<strong>定位</strong>（不给也能通知，只是要在 30 秒后才发）</li>
+    <li>他填的被挡车牌号（可选）</li>
+    <li>为了防骚扰，会临时记录他的 IP 用于限流（<code>rl:…</code> 键，2 小时自动过期）</li>
+  </ul>
+  <p>通知记录带 <strong>7 天</strong>自动过期；确认或拒绝后 24 小时过期。你的通知历史最多保留最近 50 条。</p>
+
+  <h2>你会收到什么</h2>
+  <p>只有推送：一条带场景、留言、位置（如果对方给了）和确认链接的提醒。没有短信、没有电话、也不会把你的号码给对方。</p>
+
+  <h2>第三方</h2>
+  <ul>
+    <li><strong>Cloudflare Workers / KV</strong>：运行与存储</li>
+    <li><strong>Bark</strong>（api.day.app 或你自建的服务器）：把提醒送到 iOS 设备</li>
+    <li><strong>高德地图</strong>（可选）：把坐标换成中文地址，只发送坐标，不发送任何身份信息</li>
+    <li><strong>你填的 Webhook</strong>：提醒会 POST 到你指定的地址，由那个服务负责后续</li>
+  </ul>
+
+  <h2>怎么删掉自己的数据</h2>
+  <p>本项目没有后台账号系统，数据都在你的自部署实例里。想清掉某位车主：在 Cloudflare KV 里删除
+    <code>owner:&lt;token&gt;</code>、<code>owner_plate:&lt;车牌&gt;</code>、<code>owner_bark:&lt;key&gt;</code>、
+    <code>scan:&lt;二维码编号&gt;</code>、<code>history:&lt;token&gt;</code> 即可，其余通知记录会按 TTL 自动过期。</p>
+
+  <a class="back" href="index.html">← 返回</a>
+</div>
+</body>
+</html>

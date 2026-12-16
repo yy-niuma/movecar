@@ -1,0 +1,96 @@
+import { readConfig } from './lib/config.js';
+import { json, preflight } from './lib/http.js';
+import { KVStore } from './lib/kvstore.js';
+import { handleRegister } from './handlers/register.js';
+import { handleNotify } from './handlers/notify.js';
+import { handleStatus, handleStatusByKey } from './handlers/status.js';
+import { handleConfirm, handleReject } from './handlers/confirm.js';
+import { handleHistory } from './handlers/history.js';
+import { handleScan, handleQr } from './handlers/scan.js';
+
+const decode = (s) => decodeURIComponent(s);
+
+function handleHealth(ctx) {
+  return json(
+    {
+      ok: true,
+      version: ctx.cfg.appVersion,
+      time: new Date(ctx.nowMs).toISOString(),
+    },
+    200,
+    ctx,
+  );
+}
+
+/** 路由表：[方法, 路径正则, 处理函数]。顺序即优先级，具体路由放前面。 */
+export const ROUTES = [
+  ['GET', /^\/api\/health$/, handleHealth],
+  ['POST', /^\/api\/register$/, (ctx) => handleRegister(ctx)],
+  ['POST', /^\/api\/notify$/, (ctx) => handleNotify(ctx)],
+  ['GET', /^\/api\/status\/key\/([^/]+)$/, (ctx, m) => handleStatusByKey(ctx, decode(m[1]))],
+  ['GET', /^\/api\/status\/([^/]+)$/, (ctx, m) => handleStatus(ctx, decode(m[1]))],
+  ['POST', /^\/api\/confirm\/([^/]+)$/, (ctx, m) => handleConfirm(ctx, decode(m[1]))],
+  ['POST', /^\/api\/reject\/([^/]+)$/, (ctx, m) => handleReject(ctx, decode(m[1]))],
+  ['GET', /^\/api\/history\/([^/]+)$/, (ctx, m) => handleHistory(ctx, decode(m[1]))],
+  ['GET', /^\/api\/scan\/([^/]+)$/, (ctx, m) => handleScan(ctx, decode(m[1]))],
+  ['GET', /^\/api\/qr\/([^/]+)$/, (ctx, m) => handleQr(ctx, decode(m[1]))],
+];
+
+/**
+ * 组装应用。所有外部依赖（KV、fetch、时钟）都可注入 —— 测试里用内存 KV + 假 fetch，
+ * 不发任何外网请求，也不需要 workerd/miniflare。
+ */
+export function createApp({ env = {}, fetchImpl = fetch, now = () => Date.now() } = {}) {
+  const cfg = readConfig(env);
+  let store = null;
+  const getStore = () => {
+    if (!store) store = new KVStore(env.SCAN_KV);
+    return store;
+  };
+
+  async function handle(request) {
+    const url = new URL(request.url);
+    // store 做懒加载：/api/health 与 404 不需要 KV，这样 KV 没绑定时探活仍然能通
+    const ctx = {
+      env,
+      cfg,
+      url,
+      request,
+      nowMs: now(),
+      fetchImpl,
+      get store() {
+        return getStore();
+      },
+    };
+
+    if (request.method === 'OPTIONS') return preflight(request, cfg);
+
+    // 地域门禁：/api/health 例外（运维探活要先能看到「服务活着」）
+    if (cfg.geoGate) {
+      const country = (request.headers.get('CF-IPCountry') || '').toUpperCase();
+      const isHealth = url.pathname === '/api/health';
+      if (!isHealth && country && !cfg.allowedCountries.includes(country)) {
+        return json({ detail: '仅限中国地区访问' }, 403, ctx);
+      }
+    }
+
+    // 旧短链兼容：/s/c?k=xxx → /confirm.html?key=xxx
+    if (url.pathname === '/s/c' && request.method === 'GET') {
+      const key = url.searchParams.get('k');
+      if (!key) return json({ detail: '无效链接' }, 400, ctx);
+      const base = cfg.confirmBaseUrl || url.origin;
+      return Response.redirect(`${base}/confirm?key=${encodeURIComponent(key)}`, 302);
+    }
+
+    for (const [method, pattern, handler] of ROUTES) {
+      if (request.method !== method) continue;
+      const match = pattern.exec(url.pathname);
+      if (!match) continue;
+      return handler(ctx, match);
+    }
+
+    return json({ detail: 'Not Found' }, 404, ctx);
+  }
+
+  return { cfg, handle };
+}
