@@ -75,7 +75,6 @@ select {
   border: 2px solid #e8e8e8;
   border-radius: 12px;
   font-size: 16px;
-  outline: none;
   transition: border-color 0.25s, box-shadow 0.25s;
   font-family: inherit;
   background: #fff;
@@ -641,3 +640,21 @@ input::placeholder {
 
 /* ── 键盘弹出时防止页面滚动 ── */
 body.keyboard-open { overflow: hidden; position: fixed; width: 100%; }
+
+/* ── 可访问性：键盘 Tab 时给清晰焦点环（鼠标点击不显示），输入框已有边框高亮 ── */
+:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.plate-char-cell:focus-visible,
+.kb-key:focus-visible,
+.scenario-btn:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 1px;
+}
+/* 只给读屏器看的文字 */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

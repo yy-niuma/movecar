@@ -70,6 +70,29 @@ function showOk(text) {
 }
 
 /**
+ * 把服务端给的原因码翻成普通话（扫码的人看得懂的那种）。
+ * 服务端只回原因码（timeout / no_channel / http_500 / failed），不暴露渠道类型。
+ */
+function describeDelivery(delivery) {
+  const reasons = (delivery && delivery.reasons) || [];
+  if (!reasons.length) return '';
+  return reasons
+    .map((r) => {
+      if (r === 'timeout') return '车主设备未响应（推送超时）';
+      if (r === 'no_channel') return '车主没有可用的推送渠道';
+      if (r === 'failed') return '推送渠道网络异常';
+      const m = /^http_(\d{3})$/.exec(r);
+      if (m) {
+        return Number(m[1]) >= 500
+          ? '推送服务暂时出错（' + m[1] + '）'
+          : '推送渠道拒收（' + m[1] + '，车主可能换了 Key）';
+      }
+      return '推送失败';
+    })
+    .join('；');
+}
+
+/**
  * 关闭当前窗口（兼容不同浏览器）
  */
 function closeWindow() {

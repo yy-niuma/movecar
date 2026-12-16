@@ -1,6 +1,26 @@
 # 更新日志
 
+## 1.0.7（2026-12-16）
+
+批次 B-其余（① 失败原因可见 ③ 可访问性；② 繁体/英文留到下一批）：
+
+- **失败原因可见**：`GET /api/status/{id}` 在投递失败时多回一个 `delivery: {reasons: [...]}`，
+  原因码 `timeout` / `http_5xx` / `http_4xx` / `no_channel` / `failed`。
+  **只给原因码、不带渠道类型** —— 扫码的人不会知道车主用的是 Bark 还是自建 Webhook。
+  前端 `describeDelivery()`（common.js）把它翻成「车主设备未响应（推送超时）」「推送渠道拒收（404，车主可能换了 Key）」等，
+  取消倒计时后发送失败的提示也带上原因。成功送达时不带 `delivery` 字段。
+- **可访问性**：
+  - `#msg` 四个页面统一 `role="status" aria-live="polite"`，动态错误会被读屏器念出来；
+  - `confirm.html` 加载/状态/完成区改成 live region，错误区 `role="alert"`，完成后焦点落到结果标题；
+  - `register.html` 三个输入框的 `<label>` 补 `for`；`qr.html` 输入框补 `aria-label`；
+  - `index.html` 车牌格子与虚拟键盘成 `role="group"` + `aria-label`，`plateHint` / `locHint` 变 live region；
+  - `style.css` 去掉 `outline: none` 换成 `:focus-visible` 焦点环（Tab 才出现），并加 `.sr-only`；
+  - `app.js` 视图切换后 `focusView()` 把焦点交给新视图。
+- 新增 `tests/delivery_reason.test.js`（5 条）与 `tests/a11y.test.js`（8 条）。测试 124 → 137。
+- eslint：`public/app.js` 单独放开 `describeDelivery` 这个跨文件全局函数（其它文件仍然严格）。
+
 ## 1.0.6（2026-12-16）
+
 
 新增美化打印页 `public/print.html`（二维码打印不再只有 A4 或一个简陋弹窗）：
 

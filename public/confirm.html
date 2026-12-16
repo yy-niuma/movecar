@@ -14,7 +14,7 @@
 </head>
 <body>
 <div class="card">
-  <div id="loading" class="loading">加载中...</div>
+  <div id="loading" class="loading" role="status" aria-live="polite">加载中...</div>
 
   <div id="content" style="display:none;">
     <div class="icon">🚗</div>
@@ -36,7 +36,7 @@
       </div>
     </div>
 
-    <div id="statusBox" class="status-box" style="display:none;"></div>
+    <div id="statusBox" class="status-box" role="status" aria-live="polite" style="display:none;"></div>
 
     <div class="btn-group" id="btnGroup">
       <button class="btn btn-confirm" id="confirmBtn" onclick="doConfirm()">✅ 确认挪车</button>
@@ -44,13 +44,13 @@
     </div>
   </div>
 
-  <div id="done" style="display:none;">
+  <div id="done" aria-live="polite" style="display:none;">
     <div class="icon" id="doneIcon">✅</div>
     <h1 id="doneTitle">操作完成</h1>
     <p id="doneMsg">感谢您的配合</p>
   </div>
 
-  <div id="error" style="display:none;">
+  <div id="error" role="alert" style="display:none;">
     <div class="icon">❌</div>
     <h1>链接已失效</h1>
     <p>此确认链接已过期或不存在</p>
@@ -164,6 +164,15 @@ function showDone(icon, title, msg) {
   document.getElementById('doneIcon').textContent = icon;
   document.getElementById('doneTitle').textContent = title;
   document.getElementById('doneMsg').textContent = msg;
+  focusView('doneTitle');
+}
+
+/** 把焦点移到某个标题/容器上（读屏器会把它念出来）；缺元素时安静跳过 */
+function focusView(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.setAttribute('tabindex', '-1');
+  try { el.focus(); } catch (_) {}
 }
 </script>
 </body>

@@ -26,10 +26,10 @@
   <h1>生成挪车二维码</h1>
   <p class="subtitle">输入 Token 生成专属挪车码</p>
 
-  <input type="text" id="tokenInput" placeholder="请输入或粘贴 Token">
+  <input type="text" id="tokenInput" aria-label="Scan ID 或 Token" placeholder="请输入或粘贴 Token">
   <div class="token-display" id="tokenDisplay"></div>
   <button class="gen-btn" id="genBtn">🎯 生成二维码</button>
-  <div class="msg" id="msg"></div>
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
   <div class="qr-area" id="qrArea">
     <div class="qr-wrapper">

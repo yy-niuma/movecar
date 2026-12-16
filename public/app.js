@@ -518,7 +518,8 @@ function pollPendingStatus() {
         if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
         document.getElementById("waitingView").style.display = "none";
         document.getElementById("formView").style.display = "block";
-        showErr("通知发送失败，请稍后重试");
+        const why = describeDelivery(data.delivery);
+        showErr("通知发送失败" + (why ? "：" + why : "") + "，请稍后重试");
       } else {
         if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
         document.getElementById("waitingView").style.display = "none";
@@ -551,12 +552,22 @@ function showConfirmedView(data) {
   }
 }
 
+
+/** 视图切换后把焦点移到新视图容器上；容器不存在就安静跳过。 */
+function focusView(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.setAttribute("tabindex", "-1");
+  try { el.focus(); } catch (_) {}
+}
+
 function showSuccessView() {
   if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
   document.getElementById("formView").style.display = "none";
   document.getElementById("waitingView").style.display = "none";
   document.getElementById("confirmedView").style.display = "none";
   document.getElementById("successView").style.display = "block";
+  focusView("successView");
   let remaining = 300;
   const tip = document.getElementById("cooldownTip");
   const backBtn = document.getElementById("backToFormBtn");

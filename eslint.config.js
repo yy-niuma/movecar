@@ -33,4 +33,14 @@ export default [
     },
     rules: { ...commonRules, 'no-unused-vars': 'off', 'no-empty': 'off' },
   },
+  {
+    // app.js 用 common.js 里的 describeDelivery（同页先后加载的全局函数）
+    files: ['public/app.js'],
+    languageOptions: {
+      ecmaVersion: 2020,
+      sourceType: 'script',
+      globals: { ...globals.browser, describeDelivery: 'readonly' },
+    },
+    rules: { ...commonRules, 'no-unused-vars': 'off', 'no-empty': 'off' },
+  },
 ];
