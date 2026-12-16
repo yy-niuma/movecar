@@ -44,6 +44,7 @@ function showErr(text) {
   if (!el) return;
   el.textContent = text;
   el.className = 'msg err';
+  if (window.MoveCarI18n) window.MoveCarI18n.apply();
   setTimeout(() => {
     if (el.textContent === text) {
       el.textContent = '';
@@ -61,6 +62,7 @@ function showOk(text) {
   if (!el) return;
   el.textContent = text;
   el.className = 'msg ok';
+  if (window.MoveCarI18n) window.MoveCarI18n.apply();
   setTimeout(() => {
     if (el.textContent === text) {
       el.textContent = '';

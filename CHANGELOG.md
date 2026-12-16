@@ -1,6 +1,27 @@
 # 更新日志
 
+## 1.0.8（2026-12-16）
+
+多语言（批次 B 的 ②）—— 港车北上 / 澳车北上车主现在能看繁體：
+
+- 新增 `public/i18n.js`（约 13 KB，零依赖）：字典的 key 就是页面上的**简体原文**，
+  加载后用 TreeWalker 扫文本节点 + `placeholder` / `title` / `aria-label` / `document.title` 替换，
+  HTML 不需要加 `data-i18n` 属性。原文存在 WeakMap 里，所以反复切语言不会「翻译套翻译」。
+- 语言判定：`?lang=` → `localStorage['movecar.lang']` → `navigator.languages` → 简体。
+  归一化支持 `zh-Hans-CN`→简体、`zh-HK/zh-TW/zh-MO`→繁體、`en-*`→English，认不出就回简体。
+- 覆盖范围：`register.html`（28 段文案 + 3 个 placeholder）与 `confirm.html`（12 段 + JS 动态提示）。
+  两页顶部加了「简体 / 繁體 / EN」切换按钮（`[data-lang-switch]` 由 i18n.js 填充）。
+- 动态插入的文案：`common.js` 的 `showErr/showOk` 与 `confirm.html` 的 `showDone/showError`
+  插完 DOM 后调 `MoveCarI18n.apply()` 重扫，所以「操作失败」这类提示也会翻。
+- 新增 `tests/i18n.test.js`（11 条）：两份字典 key 完全一致、无空译文、英文里不残留中文、
+  translateText 行为（含保留原文两侧空白）、normalize 别名、语言优先顺序、setLang 落盘、
+  页面接线（i18n.js 必须在 common.js 之前）、抽查页面原文都在字典里。测试 137 → 148。
+- eslint 0 error。浏览器实测：`register.html?lang=zh-Hant` → 「車主註冊」/「註冊並生成二維碼」；
+  `?lang=en` → 「Owner sign-up」/「+ Add vehicle」；`confirm.html?lang=en` →「Link expired」，
+  点「简体」切回中文、再点 EN 仍是英文（不是二次翻译）。
+
 ## 1.0.7（2026-12-16）
+
 
 批次 B-其余（① 失败原因可见 ③ 可访问性；② 繁体/英文留到下一批）：
 

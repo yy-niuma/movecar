@@ -16,6 +16,8 @@
 <div class="card">
   <div id="loading" class="loading" role="status" aria-live="polite">加载中...</div>
 
+  <div class="lang-switch" data-lang-switch></div>
+
   <div id="content" style="display:none;">
     <div class="icon">🚗</div>
     <h1>有人需要您挪车</h1>
@@ -57,9 +59,15 @@
   </div>
 </div>
 
+<script src="i18n.js"></script>
 <script src="common.js"></script>
 <script>
 const API_BASE = ''; // 同源部署（Worker Assets）：用相对路径，不再硬编码域名
+
+/** 有 i18n.js 就让它把刚插进 DOM 的文案翻一遍（没有就什么都不做）。 */
+function applyI18n() {
+  if (window.MoveCarI18n) window.MoveCarI18n.apply();
+}
 const params = new URLSearchParams(window.location.search);
 const key = params.get('key');
 
@@ -154,6 +162,7 @@ async function doReject() {
 function showError(msg) {
   const statusBox = document.getElementById('statusBox');
   statusBox.textContent = msg;
+  applyI18n();
   statusBox.className = 'status-box status-error';
   statusBox.style.display = 'block';
 }
@@ -164,6 +173,7 @@ function showDone(icon, title, msg) {
   document.getElementById('doneIcon').textContent = icon;
   document.getElementById('doneTitle').textContent = title;
   document.getElementById('doneMsg').textContent = msg;
+  applyI18n();
   focusView('doneTitle');
 }
 

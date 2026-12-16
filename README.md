@@ -1,7 +1,7 @@
 # MoveCar · 扫码挪车
 
 [![CI](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml/badge.svg)](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-137%20passed-brightgreen)](tests/)
+[![tests](https://img.shields.io/badge/tests-148%20passed-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 扫车窗上的二维码，就能通知车主挪车。**零服务器、零成本、零账号** —— 不需要手机号，
@@ -10,7 +10,7 @@
 - 后端：单 Worker（ES module）+ Workers Static Assets，前端静态页由同一个 Worker 提供（**同源，无需配 API 域名**）
 - 存储：Cloudflare KV（绑定名 `SCAN_KV`）
 - 推送：Bark（iOS）+ 任意 https Webhook（ntfy / 自建机器人 / 企业微信机器人 …）
-- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，137 条用例 4 秒跑完
+- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，148 条用例 4 秒跑完
 
 ## 特性
 
@@ -20,6 +20,7 @@
 - 收到推送后可「确认马上挪」或「暂时不便」，确认链接幂等，重复点不会出问题
 - 通知历史（最近 50 条，不含定位坐标）；推送记录 7 天后自动过期
 - **失败原因可见**：扫码的人能看到是「车主设备超时 / 推送渠道拒收 / 服务出错 / 车主没配渠道」，服务端只给原因码，不暴露车主用的哪个渠道
+- **多语言**：注册页与确认页支持 简体 / 繁體 / English，按浏览器语言自动选（港/澳/台 → 繁體），也可用 `?lang=` 或页面右上角按钮切换并记住选择
 - **打印页**（`/print.html?scan_id=…`）：60×80mm 车窗小卡 / 90×54 名片 / Ø50 圆贴 / A4 九宫格 / A4 名片拼版；自定义标题与底部小字、印不印车主称呼、黑白或三色配色、加边框、一键 300dpi PNG 导出
 
 **对扫码的人**
@@ -44,7 +45,7 @@
 git clone https://github.com/yy-niuma/movecar.git
 cd movecar
 npm ci
-npm test          # 137 条单测
+npm test          # 148 条单测
 npm run lint      # ESLint
 npm run dev       # 本地起 workerd（KV 是本地模拟的）
 ```
@@ -163,7 +164,8 @@ src/
   handlers/         register · notify · status · confirm · history · scan
   lib/              config · kvstore · validate · ratelimit · channels · geocode · ids · http
 public/             静态页（index/register/confirm/qr/print/privacy）+ common.js + style.css + vendor/qrcode.min.js
-tests/              137 条单测（内存 KV + 假 fetch）
+tests/              148 条单测（内存 KV + 假 fetch）
+public/i18n.js      简体 / 繁體 / English 字典 + 文本节点替换（?lang= / localStorage / navigator）
 docs/               部署手册（deploy.md）
 THIRD-PARTY-LICENSES.md  随前端分发的第三方代码许可（qrcode 1.5.1, MIT）
 ```
@@ -176,7 +178,7 @@ THIRD-PARTY-LICENSES.md  随前端分发的第三方代码许可（qrcode 1.5.1,
 2. **拒绝后的二次触达**：车主点「暂时不便」后，申请人能再催一次或换句话再说
 3. **轻量统计**：通知量、确认率、失败率（走 Analytics Engine，不占 KV 写额度）
 4. ~~**失败原因可见**~~ ✅ 已做（`/api/status` 回 `delivery.reasons` 原因码 + 前端翻成人话）
-5. **繁体 / 英文**：已经放行 HK / MO，页面还只有简体
+5. ~~**繁体 / 英文**~~ ✅ 已做（`public/i18n.js`：简体 / 繁體 / English，覆盖 register + confirm 页）
 6. ~~**可访问性**~~ ✅ 已做（label for / role=status 的 live region / 可见焦点环 / 视图切换后聚焦）
 7. **打印页扩展**：更多底纹 / 主题色、可选圆点二维码风格（带扫码可靠性提示）
 

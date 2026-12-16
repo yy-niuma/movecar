@@ -37,6 +37,7 @@
   <div id="formView">
     <div class="hero">
       <div class="hero-icon">🚗</div>
+      <div class="lang-switch" data-lang-switch></div>
       <h1>车主注册</h1>
       <p class="subtitle">绑定车牌与 Bark Key，生成挪车二维码</p>
     </div>
@@ -103,6 +104,7 @@
 </div>
 
 <script src="vendor/qrcode.min.js"></script>
+<script src="i18n.js"></script>
 <script src="common.js"></script>
 <script>
 const API_BASE = ''; // 同源部署（Worker Assets）：用相对路径，不再硬编码域名
