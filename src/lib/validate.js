@@ -25,7 +25,8 @@ export const SCENARIO_DEFAULT_URGENCY = {
 export const SOUNDS = {
   critical: { sound: 'alarm', icon: '🔴' },
   high: { sound: 'anticipate', icon: '🟡' },
-  warning: { sound: 'static', icon: '🟢' },
+  // 四档必须听得出区别：原来 warning 和 low 都是 static，等于只有两档
+  warning: { sound: 'bell', icon: '🟢' },
   low: { sound: 'static', icon: '⚪' },
   default: { sound: 'static', icon: '🔔' },
 };

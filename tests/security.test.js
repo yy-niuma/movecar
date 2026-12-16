@@ -31,7 +31,7 @@ describe('地域门禁', () => {
     const r = await h.call('GET', '/api/health', { headers: { 'CF-IPCountry': 'US' } });
     expect(r.status).toBe(200);
     expect(r.data.ok).toBe(true);
-    expect(r.data.version).toBe('1.0.0');
+    expect(r.data.version).toBe('1.0.1');
   });
 
   it('GEO_GATE=off 时任何国家都能访问', async () => {
@@ -40,8 +40,10 @@ describe('地域门禁', () => {
     expect(r.status).toBe(200);
   });
 
-  it('没带 CF-IPCountry（本地 wrangler dev / 内网）视为放行', async () => {
+  it('没带 CF-IPCountry → 403（fail-closed，缺头部不再当成放行）', async () => {
     const h = makeHarness({ env: { GEO_GATE: 'on' } });
+    expect((await h.call('GET', '/api/scan/whatever')).status).toBe(403);
+    // 探活与显式关掉门禁的情况不受影响
     expect((await h.call('GET', '/api/health')).status).toBe(200);
   });
 });

@@ -83,14 +83,14 @@ export async function sendWebhook({ url, title, body, urgency, meta }, cfg, fetc
  */
 export async function deliverNotification({ owner, title, body, urgency, meta }, cfg, fetchImpl = fetch) {
   const channels = ownerChannels(owner);
-  const results = [];
-  for (const ch of channels) {
-    if (ch.type === 'bark') {
-      results.push({ type: 'bark', ...(await sendBark({ key: ch.key, title, body, urgency }, cfg, fetchImpl)) });
-    } else {
-      results.push({ type: 'webhook', ...(await sendWebhook({ url: ch.url, title, body, urgency, meta }, cfg, fetchImpl)) });
-    }
-  }
+  // 渠道并行投递：Bark 与 Webhook 都配时，串行会把两个超时叠起来（最坏 2×8 秒）
+  const results = await Promise.all(
+    channels.map(async (ch) =>
+      ch.type === 'bark'
+        ? { type: 'bark', ...(await sendBark({ key: ch.key, title, body, urgency }, cfg, fetchImpl)) }
+        : { type: 'webhook', ...(await sendWebhook({ url: ch.url, title, body, urgency, meta }, cfg, fetchImpl)) },
+    ),
+  );
   if (results.length === 0) return { ok: false, results: [{ type: 'none', ok: false, error: 'no_channel' }] };
   return { ok: results.some((r) => r.ok), results };
 }

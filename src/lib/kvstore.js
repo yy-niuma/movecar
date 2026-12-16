@@ -11,6 +11,7 @@
  *   rate:<token>:<YYYY-MM-DD>      —— 车主当天已送达次数
  *   rl:hour:<ip>:<YYYY-MM-DDTHH>   —— 请求方 IP 每小时的发送次数
  *   rl:cd:<ip>:<token>             —— 请求方对同一车主的冷却截止时间
+ *   rl:reg:<ip>:<hour>             —— 每个 IP 每小时的注册次数（注册限流）
  *   history:<token>                —— 车主最近 50 条通知摘要
  */
 
@@ -24,6 +25,7 @@ export const KEYS = {
   rate: (token, day) => `rate:${token}:${day}`,
   hourly: (ip, hour) => `rl:hour:${ip}:${hour}`,
   cooldown: (ip, token) => `rl:cd:${ip}:${token}`,
+  bucket: (bucket, ip, hour) => `rl:${bucket}:${ip}:${hour}`,
   history: (token) => `history:${token}`,
 };
 
@@ -118,10 +120,6 @@ export class KVStore {
     await this.kv.put(KEYS.notifKey(confirmKey), String(id), ttlOption(ttlSeconds));
   }
 
-  async deleteNotificationKey(confirmKey) {
-    await this.kv.delete(KEYS.notifKey(confirmKey));
-  }
-
   // ── 计数与限流 ─────────────────────────────────────
   async getDailyCount(token, day) {
     const val = await this.kv.get(KEYS.rate(token, day));
@@ -147,6 +145,20 @@ export class KVStore {
     const val = await this.kv.get(key);
     const next = (val ? Number.parseInt(val, 10) || 0 : 0) + 1;
     await this.kv.put(key, String(next), ttlOption(2 * 3600));
+    return next;
+  }
+
+  /** 通用桶计数（注册限流用）：rl:<bucket>:<ip>:<hour>，2 小时自然过期。 */
+  async getBucketCount(bucket, ip, hour) {
+    const val = await this.kv.get(KEYS.bucket(bucket, ip, hour));
+    return val ? Number.parseInt(val, 10) || 0 : 0;
+  }
+
+  async incrBucketCount(bucket, ip, hour, ttlSeconds = 2 * 3600) {
+    const key = KEYS.bucket(bucket, ip, hour);
+    const val = await this.kv.get(key);
+    const next = (val ? Number.parseInt(val, 10) || 0 : 0) + 1;
+    await this.kv.put(key, String(next), ttlOption(ttlSeconds));
     return next;
   }
 

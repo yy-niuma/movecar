@@ -1,15 +1,26 @@
 import { json, readJson } from '../lib/http.js';
 import { validateRegister } from '../lib/validate.js';
 import { genScanId, genToken } from '../lib/ids.js';
+import { checkRegisterAllowed, clientIp, recordRegisterAttempt } from '../lib/ratelimit.js';
 
 /**
  * POST /api/register
  *
- * 依赖 lib/kvstore.js 的 `getOwnerByPlate/setOwnerPlate` 做车牌唯一性校验 ——
- * tests/register.test.js 会断言这两个方法存在，缺了立刻红。
+ * 两条约定：
+ *   1. 注册是写接口 —— 先过 IP 每小时上限；被挡的请求只读不写（不烧 KV 写额度）。
+ *   2. 车牌不做硬占用：同一车牌允许多位车主各自注册。通知是按各自的 scan_id 找车主的，
+ *      车牌不参与鉴权 —— 硬拒既挡不住「占坑」，又会变成「某车牌在不在用」的探测口子。
+ *      现在重复注册与首次注册返回完全一样的响应。Bark Key 仍然唯一（它是投递凭据）。
  */
 export async function handleRegister(ctx) {
   const { request, cfg, store, nowMs } = ctx;
+  const ip = clientIp(request);
+
+  const gate = await checkRegisterAllowed(store, cfg, { ip, nowMs });
+  if (!gate.allowed) {
+    return json({ detail: gate.detail, reason: gate.reason, retry_after: gate.retryAfterSec }, 429, ctx);
+  }
+
   const body = await readJson(request);
 
   const validated = validateRegister(body, cfg);
@@ -20,11 +31,6 @@ export async function handleRegister(ctx) {
     const dup = await store.getOwnerByBarkKey(bark_key);
     if (dup) return json({ detail: '该 Bark Key 已注册，请使用原有 Token' }, 400, ctx);
   }
-  for (const plate of plates) {
-    const dup = await store.getOwnerByPlate(plate);
-    if (dup) return json({ detail: `车牌 ${plate} 已注册，请使用原有 Token` }, 400, ctx);
-  }
-
   const token = genToken();
   const scanId = genScanId();
   const createdAt = new Date(nowMs).toISOString();
@@ -36,13 +42,16 @@ export async function handleRegister(ctx) {
     webhook_url,
     license_plates: plates,
     created_at: createdAt,
-    v: 2,
   };
 
   await store.setOwner(token, owner);
   if (bark_key) await store.setOwnerByBarkKey(bark_key, token);
-  for (const plate of plates) await store.setOwnerPlate(plate, token);
+  for (const plate of plates) {
+    // 车牌索引只记最早那位车主，不覆盖（不再用它判重）
+    if (!(await store.getOwnerByPlate(plate))) await store.setOwnerPlate(plate, token);
+  }
   await store.setScan(scanId, { scan_id: scanId, owner_token: token, active: true, created_at: createdAt });
+  await recordRegisterAttempt(store, cfg, { ip, nowMs });
 
   const channels = [];
   if (bark_key) channels.push('bark');

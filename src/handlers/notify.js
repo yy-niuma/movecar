@@ -29,7 +29,7 @@ function confirmLink(ctx, confirmKey) {
 /** 真正投递 + 落库 + 记历史。返回 {ok, status, results}。 */
 async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat, lon, notifId, confirmKey, submittedAt }) {
   const { cfg, store, fetchImpl } = ctx;
-  const locationInfo = await locationLine(lat, lon, cfg, fetchImpl);
+  const locationInfo = await locationLine(lat, lon, cfg, fetchImpl, ctx.nowMs);
   const link = confirmLink(ctx, confirmKey);
   const title = `🔔 ${scenario}`;
   const body =
@@ -59,7 +59,6 @@ async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat,
     requester_lon: lon || 0,
     success: delivery.ok,
     delivery: delivery.results,
-    v: 2,
   };
   await store.setNotification(notifId, record, cfg.notifTtlSeconds);
   await store.setNotificationKey(confirmKey, notifId, cfg.notifTtlSeconds);
@@ -77,7 +76,7 @@ async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat,
 
 /** 延迟流程：倒计时结束后由前端 POST {pending_id} 触发（GET 保持纯读）。 */
 async function releaseDelayed(ctx, pendingId, body) {
-  const { store, nowMs } = ctx;
+  const { cfg, store, nowMs } = ctx;
   const notif = await store.getNotification(pendingId);
   if (!notif) return json({ detail: '通知不存在或已过期' }, 404, ctx);
   if (notif.status !== 'waiting_confirmation') {
@@ -110,7 +109,7 @@ async function releaseDelayed(ctx, pendingId, body) {
     confirmKey: notif.confirmed_key,
     submittedAt: notif.submitted_at || new Date(nowMs).toISOString(),
   });
-  if (result.ok) await store.incrDailyCount(notif.token, dayKey(nowMs));
+  if (result.ok) await store.incrDailyCount(notif.token, dayKey(nowMs, cfg.timezoneOffsetHours));
 
   return json(
     { success: result.ok, pending_id: notif.id, message: result.ok ? '推送成功' : '推送失败，请稍后重试' },
@@ -171,7 +170,6 @@ export async function handleNotify(ctx) {
         requester_lat: 0,
         requester_lon: 0,
         success: false,
-        v: 2,
       },
       cfg.notifTtlSeconds,
     );

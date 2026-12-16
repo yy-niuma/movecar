@@ -26,8 +26,11 @@
 - **看不到车主的车牌，也拿不到任何 token**
 
 **系统**
-- 三道限流闸：请求方 IP 对同车主冷却 5 分钟 + IP 每小时 20 次 + 车主每天 20 次
-- 地域门禁（默认 CN/HK/MO/TW），拒掉海外乱扫
+- 三道限流闸：请求方 IP 对同车主冷却 5 分钟 + IP 每小时 20 次 + 车主每天 20 次；额度按 UTC+8 零点重置
+- 注册另有 IP 每小时上限（默认 5）；被限流挡掉的请求只读不写，刷接口烧不掉 KV 写额度
+- 读接口（扫码 / 状态 / 历史 / 二维码）走每 isolate 内存限流，零 KV 写
+- 地域门禁 fail-closed（拿不到 `CF-IPCountry` 也不放行），默认 CN/HK/MO/TW；本地调试用 `GEO_GATE=off`
+- 静态资源带 CSP / nosniff / no-referrer / X-Frame-Options / noindex（`public/_headers`）+ `robots.txt`
 - 所有可调参数都从 env 读 + 有默认值 + 有单测钉住
 - 地域门禁可关（`GEO_GATE=off`），本地联调方便
 - 高德逆地理编码可选：填了 `AMAP_KEY` 就把经纬度换成中文地址
@@ -73,6 +76,9 @@ npx --yes wrangler@4 deploy
 | `NO_LOCATION_DELAY_MS` | `30000` | 请求方不给定位时的静默期 |
 | `REQUESTER_COOLDOWN_MS` | `300000` | 同一 IP 对同一车主的冷却时间 |
 | `MAX_PER_HOUR_PER_IP` | `20` | 同一 IP 每小时发送上限（防跨车主扫射）|
+| `MAX_REGISTER_PER_HOUR_PER_IP` | `5` | 同一 IP 每小时注册次数上限（注册是写接口）|
+| `MAX_SCAN_PER_HOUR_PER_IP` | `120` | 读接口（扫码 / 状态 / 历史 / 二维码）每 isolate 每小时上限 |
+| `TIMEZONE_OFFSET_HOURS` | `8` | 日 / 小时额度的时区偏移（默认 UTC+8，零点在北京时间重置）|
 | `NOTIF_TTL_SECONDS` | `604800` | 通知记录存活时间（下限 60 秒）|
 | `CONFIRM_TTL_SECONDS` | `86400` | 确认/拒绝后的记录存活时间 |
 | `OUTBOUND_TIMEOUT_MS` | `8000` | 出站推送超时 |

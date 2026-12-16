@@ -25,6 +25,9 @@ export const DEFAULTS = {
   NO_LOCATION_DELAY_MS: 30_000,
   REQUESTER_COOLDOWN_MS: 5 * 60_000,
   MAX_PER_HOUR_PER_IP: 20,
+  MAX_REGISTER_PER_HOUR_PER_IP: 5,
+  MAX_SCAN_PER_HOUR_PER_IP: 120,
+  TIMEZONE_OFFSET_HOURS: 8,
   NOTIF_TTL_SECONDS: 7 * 86400,
   CONFIRM_TTL_SECONDS: 86400,
   OUTBOUND_TIMEOUT_MS: 8_000,
@@ -42,6 +45,12 @@ export function readConfig(env = {}) {
     requesterCooldownMs: intOr(env.REQUESTER_COOLDOWN_MS, DEFAULTS.REQUESTER_COOLDOWN_MS),
     // 同一个 IP 每小时的发送上限（防跨车主扫射）
     maxPerHourPerIp: intOr(env.MAX_PER_HOUR_PER_IP, DEFAULTS.MAX_PER_HOUR_PER_IP),
+    // 注册接口的 IP 每小时上限（写接口，被刷会烧 KV 写额度）
+    maxRegisterPerHourPerIp: intOr(env.MAX_REGISTER_PER_HOUR_PER_IP, DEFAULTS.MAX_REGISTER_PER_HOUR_PER_IP),
+    // 读接口（扫码 / 状态 / 历史 / 二维码）的每 isolate 内存限流上限
+    maxScanPerHourPerIp: intOr(env.MAX_SCAN_PER_HOUR_PER_IP, DEFAULTS.MAX_SCAN_PER_HOUR_PER_IP),
+    // 日 / 小时额度按此时区切分（默认 UTC+8：国内用户不会在早上 8 点被重置额度）
+    timezoneOffsetHours: intOr(env.TIMEZONE_OFFSET_HOURS, DEFAULTS.TIMEZONE_OFFSET_HOURS, { min: -12 }),
     // 通知记录在 KV 里的存活时间
     notifTtlSeconds: intOr(env.NOTIF_TTL_SECONDS, DEFAULTS.NOTIF_TTL_SECONDS, { min: 60 }),
     confirmTtlSeconds: intOr(env.CONFIRM_TTL_SECONDS, DEFAULTS.CONFIRM_TTL_SECONDS, { min: 60 }),
@@ -56,6 +65,6 @@ export function readConfig(env = {}) {
     allowedCountries: list(env.ALLOWED_COUNTRIES, DEFAULTS.ALLOWED_COUNTRIES).map((c) => c.toUpperCase()),
     // 本地测试 / 联调可以关掉地域门禁
     geoGate: String(env.GEO_GATE ?? 'on').toLowerCase() !== 'off',
-    appVersion: env.APP_VERSION || '1.0.0',
+    appVersion: env.APP_VERSION || '1.0.1',
   };
 }

@@ -7,27 +7,42 @@
  *   1. 请求方 IP → 对同一位车主的冷却时间（默认 5 分钟）
  *   2. 请求方 IP → 每小时总发送上限（防跨车主扫射）
  *   3. 车主维度 → 每天 20 次（防总骚扰）
+ * 另外注册接口单独一条 IP 每小时上限（注册是写接口，被刷会烧掉当天 KV 写额度）。
  *
  * ⚠️ Cloudflare KV 是最终一致、无原子 increment 的，
  * 所以这是「软限流」：并发极高时可能多放过几条。要硬限流得换成 Durable Object，
  * 代价是每月最少 $5 且破坏「零成本」定位 —— 明确不做，写在这里备案。
+ *
+ * 被挡掉的请求只读不写：check* 在写之前就返回，攻击者无法靠刷接口烧 KV 写额度。
  */
 
-/** 取请求方 IP：Workers 上 CF-Connecting-IP 一定存在。 */
+/** 取请求方 IP。CF-Connecting-IP 不可伪造；XFF 只能取最后一跳。 */
 export function clientIp(request) {
-  return (
-    request.headers.get('CF-Connecting-IP') ||
-    request.headers.get('X-Forwarded-For')?.split(',')[0].trim() ||
-    '0.0.0.0'
-  );
+  const direct = request.headers.get('CF-Connecting-IP');
+  if (direct && direct.trim()) return direct.trim();
+  // X-Forwarded-For 形如「客户端自己写的, 真实客户端, 边缘」：第一段是攻击者可控的
+  const xff = request.headers.get('X-Forwarded-For');
+  if (xff) {
+    const parts = xff
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length) return parts[parts.length - 1];
+  }
+  return '0.0.0.0';
 }
 
-export function dayKey(nowMs) {
-  return new Date(nowMs).toISOString().slice(0, 10);
+/** 日 / 小时分桶按配置时区算（默认 UTC+8）—— 用 UTC 的话国内用户是早上 8 点重置额度。 */
+function shifted(nowMs, offsetHours) {
+  return new Date(nowMs + offsetHours * 3600 * 1000).toISOString();
 }
 
-export function hourKey(nowMs) {
-  return new Date(nowMs).toISOString().slice(0, 13);
+export function dayKey(nowMs, offsetHours = 8) {
+  return shifted(nowMs, offsetHours).slice(0, 10);
+}
+
+export function hourKey(nowMs, offsetHours = 8) {
+  return shifted(nowMs, offsetHours).slice(0, 13);
 }
 
 /**
@@ -35,6 +50,7 @@ export function hourKey(nowMs) {
  * @param {{ip: string, ownerToken: string, nowMs: number}} args
  */
 export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) {
+  const tz = cfg.timezoneOffsetHours;
   const cooldownUntil = await store.getCooldownUntil(ip, ownerToken);
   if (cooldownUntil > nowMs) {
     return {
@@ -45,7 +61,7 @@ export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) 
     };
   }
 
-  const hourly = await store.getHourlyCount(ip, hourKey(nowMs));
+  const hourly = await store.getHourlyCount(ip, hourKey(nowMs, tz));
   if (hourly >= cfg.maxPerHourPerIp) {
     return {
       allowed: false,
@@ -55,7 +71,7 @@ export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) 
     };
   }
 
-  const daily = await store.getDailyCount(ownerToken, dayKey(nowMs));
+  const daily = await store.getDailyCount(ownerToken, dayKey(nowMs, tz));
   if (daily >= cfg.maxPerDay) {
     return {
       allowed: false,
@@ -70,7 +86,31 @@ export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) 
 
 /** 记账：尝试就计入 IP 维度；只有真送达才占车主当天额度。 */
 export async function recordNotifyAttempt(store, cfg, { ip, ownerToken, nowMs, delivered }) {
-  await store.incrHourlyCount(ip, hourKey(nowMs));
-  await store.setCooldownUntil(ip, ownerToken, nowMs + cfg.requesterCooldownMs, Math.ceil(cfg.requesterCooldownMs / 1000) + 60);
-  if (delivered) await store.incrDailyCount(ownerToken, dayKey(nowMs));
+  const tz = cfg.timezoneOffsetHours;
+  await store.incrHourlyCount(ip, hourKey(nowMs, tz));
+  await store.setCooldownUntil(
+    ip,
+    ownerToken,
+    nowMs + cfg.requesterCooldownMs,
+    Math.ceil(cfg.requesterCooldownMs / 1000) + 60,
+  );
+  if (delivered) await store.incrDailyCount(ownerToken, dayKey(nowMs, tz));
+}
+
+/** 注册接口的 IP 每小时上限。 */
+export async function checkRegisterAllowed(store, cfg, { ip, nowMs }) {
+  const count = await store.getBucketCount('reg', ip, hourKey(nowMs, cfg.timezoneOffsetHours));
+  if (count >= cfg.maxRegisterPerHourPerIp) {
+    return {
+      allowed: false,
+      reason: 'register_hourly_quota',
+      detail: `本小时注册次数已达上限（${cfg.maxRegisterPerHourPerIp} 次），请稍后再试`,
+      retryAfterSec: 600,
+    };
+  }
+  return { allowed: true };
+}
+
+export async function recordRegisterAttempt(store, cfg, { ip, nowMs }) {
+  await store.incrBucketCount('reg', ip, hourKey(nowMs, cfg.timezoneOffsetHours));
 }

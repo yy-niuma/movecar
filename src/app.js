@@ -1,6 +1,8 @@
 import { readConfig } from './lib/config.js';
 import { json, preflight } from './lib/http.js';
 import { KVStore } from './lib/kvstore.js';
+import { clientIp } from './lib/ratelimit.js';
+import { memLimitAllowed } from './lib/memlimit.js';
 import { handleRegister } from './handlers/register.js';
 import { handleNotify } from './handlers/notify.js';
 import { handleStatus, handleStatusByKey } from './handlers/status.js';
@@ -9,6 +11,17 @@ import { handleHistory } from './handlers/history.js';
 import { handleScan, handleQr } from './handlers/scan.js';
 
 const decode = (s) => decodeURIComponent(s);
+
+/**
+ * 读接口的每 isolate 内存限流（零 KV 写）：[路径正则, 桶名, 上限取值]。
+ * 扫码 / 状态轮询量最大又是只读接口 —— 用 KV 记数会把免费写额度烧光，所以走内存。
+ */
+const READ_LIMITS = [
+  [/^\/api\/scan\//, 'scan', (cfg) => cfg.maxScanPerHourPerIp],
+  [/^\/api\/qr\//, 'qr', (cfg) => cfg.maxScanPerHourPerIp],
+  [/^\/api\/history\//, 'history', (cfg) => cfg.maxScanPerHourPerIp],
+  [/^\/api\/status\//, 'status', (cfg) => cfg.maxScanPerHourPerIp],
+];
 
 function handleHealth(ctx) {
   return json(
@@ -65,16 +78,31 @@ export function createApp({ env = {}, fetchImpl = fetch, now = () => Date.now() 
 
     if (request.method === 'OPTIONS') return preflight(request, cfg);
 
-    // 地域门禁：/api/health 例外（运维探活要先能看到「服务活着」）
-    if (cfg.geoGate) {
+    const isHealth = url.pathname === '/api/health';
+
+    // 地域门禁（fail-closed）：拿不到 CF-IPCountry 也不放行，缺头部不再当成「放行」。
+    // 本地 wrangler dev / 测试用 GEO_GATE=off 显式关掉。
+    if (cfg.geoGate && !isHealth) {
       const country = (request.headers.get('CF-IPCountry') || '').toUpperCase();
-      const isHealth = url.pathname === '/api/health';
-      if (!isHealth && country && !cfg.allowedCountries.includes(country)) {
+      if (!cfg.allowedCountries.includes(country)) {
         return json({ detail: '仅限中国地区访问' }, 403, ctx);
       }
     }
 
-    // 旧短链兼容：/s/c?k=xxx → /confirm.html?key=xxx
+    // 读接口内存限流（best-effort，零 KV 写）
+    const limited = READ_LIMITS.find(([re]) => re.test(url.pathname));
+    if (
+      limited &&
+      !memLimitAllowed(limited[1], clientIp(request), {
+        limit: limited[2](cfg),
+        windowMs: 3600_000,
+        nowMs: ctx.nowMs,
+      })
+    ) {
+      return json({ detail: '请求过于频繁，请稍后再试', reason: 'read_rate_limited' }, 429, ctx);
+    }
+
+    // 旧短链兼容：/s/c?k=xxx → /confirm?key=xxx
     if (url.pathname === '/s/c' && request.method === 'GET') {
       const key = url.searchParams.get('k');
       if (!key) return json({ detail: '无效链接' }, 400, ctx);

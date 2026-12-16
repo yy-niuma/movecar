@@ -28,15 +28,41 @@ describe('POST /api/register', () => {
     expect((await store.getOwnerByPlate('粤B12345')).token).toBe(token);
   });
 
-  it('同一车牌重复注册会被挡下（不会覆盖前一位车主）', async () => {
+  it('同一车牌可被多位车主注册，且响应完全一致（没有「车牌在不在用」的探测口子）', async () => {
     const h = makeHarness();
-    await registerOwner(h, { bark_key: 'barkkeyAAAAAA', license_plates: ['粤B12345'] });
-    const r = await h.call('POST', '/api/register', {
+    const first = await registerOwner(h, { bark_key: 'barkkeyAAAAAA', license_plates: ['粤B12345'] });
+
+    const second = await h.call('POST', '/api/register', {
+      headers: { 'CF-Connecting-IP': '10.0.0.8' },
       body: { name: '李四', bark_key: 'barkkeyBBBBBB', license_plates: ['粤B12345'] },
     });
-    expect(r.status).toBe(400);
-    expect(r.data.detail).toContain('粤B12345');
-    expect(await h.kv.get(KEYS.ownerByPlate('粤B12345'))).toBeTruthy();
+    expect(second.status).toBe(200);
+    // 各自用自己的 token / scan_id，互不影响
+    expect(second.data.token).not.toBe(first.token);
+    expect(second.data.scan_id).not.toBe(first.scanId);
+    expect(Object.keys(second.data).sort()).toEqual(['channels', 'message', 'name', 'scan_id', 'token']);
+    // 车牌索引保留最早那位车主，不被覆盖
+    expect(await h.kv.get(KEYS.ownerByPlate('粤B12345'))).toBe(first.token);
+  });
+
+  it('同一 IP 每小时注册次数上限，被挡的请求不写 KV', async () => {
+    const h = makeHarness({ env: { MAX_REGISTER_PER_HOUR_PER_IP: '2' } });
+    for (const i of ['1', '2']) {
+      const r = await h.call('POST', '/api/register', {
+        headers: { 'CF-Connecting-IP': '9.9.9.1' },
+        body: { name: `车主${i}`, bark_key: `barkLimitA${i}`, license_plates: [`粤B1000${i}`] },
+      });
+      expect(r.status).toBe(200);
+    }
+    const keysBefore = h.kv.keys().length;
+    const blocked = await h.call('POST', '/api/register', {
+      headers: { 'CF-Connecting-IP': '9.9.9.1' },
+      body: { name: '第三个', bark_key: 'barkLimitA3', license_plates: ['粤B10003'] },
+    });
+    expect(blocked.status).toBe(429);
+    expect(blocked.data.reason).toBe('register_hourly_quota');
+    // 只读不写：KV 键数没变（刷接口烧不掉写额度）
+    expect(h.kv.keys().length).toBe(keysBefore);
   });
 
   it('同一 Bark Key 重复注册会被挡下', async () => {

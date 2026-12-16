@@ -1,10 +1,15 @@
 /** 测试脚手架：内存 KV + 假 fetch + 可控时钟，全程不发外网请求。 */
 import { createApp } from '../src/app.js';
 import { MemoryKV } from '../src/lib/kvstore.js';
+import { resetMemLimits } from '../src/lib/memlimit.js';
+import { resetGeocodeCache } from '../src/lib/geocode.js';
 
 export const ORIGIN = 'https://car.example.com';
 
 export function makeHarness({ env = {}, now = 1_700_000_000_000, respond } = {}) {
+  // 内存限流桶与高德坐标缓存是模块级状态，每个 harness 都从干净的开始
+  resetMemLimits();
+  resetGeocodeCache();
   const clock = { now };
   const kv = new MemoryKV(() => clock.now);
   const outbound = [];
@@ -61,7 +66,11 @@ export async function registerOwner(h, overrides = {}) {
     license_plates: ['粤B12345'],
     ...overrides,
   };
-  const r = await h.call('POST', '/api/register', { body: payload });
+  // 带国家头：地域门禁是 fail-closed，GEO_GATE=on 的场景也要能注册
+  const r = await h.call('POST', '/api/register', {
+    body: payload,
+    headers: { 'CF-IPCountry': 'CN', 'CF-Connecting-IP': '10.0.0.9' },
+  });
   if (r.status !== 200) {
     throw new Error(`register failed: ${r.status} ${JSON.stringify(r.data)}`);
   }
