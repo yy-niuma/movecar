@@ -26,12 +26,15 @@ function confirmLink(ctx, confirmKey) {
   return `${base}/confirm?key=${encodeURIComponent(confirmKey)}`;
 }
 
+/** 车主拒绝后，扫码的人最多还能再催几次（1 = 只能再来一次）。 */
+const MAX_NUDGES = 1;
+
 /** 真正投递 + 落库 + 记历史。返回 {ok, status, results}。 */
-async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat, lon, notifId, confirmKey, submittedAt }) {
+async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat, lon, notifId, confirmKey, submittedAt, nudgeCount = 0, isNudge = false }) {
   const { cfg, store, fetchImpl } = ctx;
   const locationInfo = await locationLine(lat, lon, cfg, fetchImpl, ctx.nowMs);
   const link = confirmLink(ctx, confirmKey);
-  const title = `🔔 ${scenario}`;
+  const title = `🔔 ${scenario}${isNudge ? '（再次提醒）' : ''}`;
   const body =
     `${car_plate ? `被挡:${car_plate}\n` : ''}${locationInfo}` +
     `请确认是否能够挪车\n\n确认码: ${confirmKey}\n链接: ${link}`;
@@ -66,6 +69,7 @@ async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat,
     requester_lon: lon || 0,
     success: delivery.ok,
     delivery: delivery.results,
+    nudge_count: nudgeCount,
   };
   await store.setNotification(notifId, record, cfg.notifTtlSeconds);
   await store.setNotificationKey(confirmKey, notifId, cfg.notifTtlSeconds);
@@ -86,12 +90,24 @@ async function releaseDelayed(ctx, pendingId, body) {
   const { cfg, store, nowMs } = ctx;
   const notif = await store.getNotification(pendingId);
   if (!notif) return json({ detail: '通知不存在或已过期' }, 404, ctx);
-  if (notif.status !== 'waiting_confirmation') {
+
+  // 车主已经点过「暂时不便」→ 允许扫码的人**再提醒一次**（每条通知最多一次，照样吃 IP 冷却）
+  const isNudge = notif.status === 'rejected';
+  if (isNudge) {
+    if (Number(notif.nudge_count || 0) >= MAX_NUDGES) {
+      return json(
+        { detail: '车主已回复暂时不便，也已经再提醒过一次，请不要再反复打扰', reason: 'nudge_limit' },
+        429,
+        ctx,
+      );
+    }
+  } else if (notif.status !== 'waiting_confirmation') {
     return json({ success: true, status: notif.status, message: '已处理' }, 200, ctx);
   }
 
+  // 静默期只约束原流程；「再提醒」是车主已经知情之后的再次触达，立刻发
   const waitUntilMs = notif.wait_until ? Date.parse(notif.wait_until) : 0;
-  if (waitUntilMs && nowMs < waitUntilMs) {
+  if (!isNudge && waitUntilMs && nowMs < waitUntilMs) {
     const remaining = Math.ceil((waitUntilMs - nowMs) / 1000);
     return json(
       { detail: `还需等待 ${remaining} 秒`, remaining_seconds: remaining, retry_after: remaining },
@@ -102,6 +118,15 @@ async function releaseDelayed(ctx, pendingId, body) {
 
   const owner = await store.getOwner(notif.token);
   if (!owner) return json({ detail: '车主不存在' }, 404, ctx);
+
+  const ip = clientIp(ctx.request);
+  if (isNudge) {
+    // 再提醒走同一套限流：同 IP 对同车主 5 分钟冷却 + 每小时上限
+    const gate = await checkNotifyAllowed(store, cfg, { ip, ownerToken: owner.token, nowMs });
+    if (!gate.allowed) {
+      return json({ detail: gate.detail, reason: gate.reason, retry_after: gate.retryAfterSec }, 429, ctx);
+    }
+  }
 
   // 先落「已受理」再投递：并发两个 POST pending_id 时只有一个能进投递（KV 非原子，
   // 但把竞态窗口从「整个投递耗时」压缩到「一次写」）
@@ -123,10 +148,18 @@ async function releaseDelayed(ctx, pendingId, body) {
     notifId: notif.id,
     confirmKey: notif.confirmed_key,
     submittedAt: notif.submitted_at || new Date(nowMs).toISOString(),
+    nudgeCount: Number(notif.nudge_count || 0) + (isNudge ? 1 : 0),
+    isNudge,
   });
+  if (isNudge) await recordNotifyAttempt(store, cfg, { ip, ownerToken: owner.token, nowMs });
 
   return json(
-    { success: result.ok, pending_id: notif.id, message: result.ok ? '推送成功' : '推送失败，请稍后重试' },
+    {
+      success: result.ok,
+      pending_id: notif.id,
+      nudged: isNudge,
+      message: result.ok ? (isNudge ? '已再次提醒车主' : '推送成功') : '推送失败，请稍后重试',
+    },
     200,
     ctx,
   );

@@ -1,7 +1,7 @@
 # MoveCar · 扫码挪车
 
 [![CI](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml/badge.svg)](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-148%20passed-brightgreen)](tests/)
+[![tests](https://img.shields.io/badge/tests-158%20passed-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 扫车窗上的二维码，就能通知车主挪车。**零服务器、零成本、零账号** —— 不需要手机号，
@@ -10,7 +10,7 @@
 - 后端：单 Worker（ES module）+ Workers Static Assets，前端静态页由同一个 Worker 提供（**同源，无需配 API 域名**）
 - 存储：Cloudflare KV（绑定名 `SCAN_KV`）
 - 推送：Bark（iOS）+ 任意 https Webhook（ntfy / 自建机器人 / 企业微信机器人 …）
-- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，148 条用例 4 秒跑完
+- 测试：Vitest，内存 KV + 假 fetch，**不发外网、不装 workerd**，158 条用例 4 秒跑完
 
 ## 特性
 
@@ -21,6 +21,8 @@
 - 通知历史（最近 50 条，不含定位坐标）；推送记录 7 天后自动过期
 - **失败原因可见**：扫码的人能看到是「车主设备超时 / 推送渠道拒收 / 服务出错 / 车主没配渠道」，服务端只给原因码，不暴露车主用的哪个渠道
 - **多语言**：注册页与确认页支持 简体 / 繁體 / English，按浏览器语言自动选（港/澳/台 → 繁體），也可用 `?lang=` 或页面右上角按钮切换并记住选择
+- **车主自助管理**（`/manage.html?token=…`）：改称呼、换 Bark Key / Webhook、增删车牌、**删除我的数据**（`POST /api/owner/{token}/delete`，需 `confirm: true`，删车主记录 + Bark 索引 + 二维码 + 通知历史 + 找得到的通知记录与确认链接）
+- 车主点「暂时不便」后，扫码的人可以**再提醒一次**（每条通知一次，吃 IP 冷却）
 - **打印页**（`/print.html?scan_id=…`）：60×80mm 车窗小卡 / 90×54 名片 / Ø50 圆贴 / A4 九宫格 / A4 名片拼版；自定义标题与底部小字、印不印车主称呼、黑白或三色配色、加边框、一键 300dpi PNG 导出
 
 **对扫码的人**
@@ -45,7 +47,7 @@
 git clone https://github.com/yy-niuma/movecar.git
 cd movecar
 npm ci
-npm test          # 148 条单测
+npm test          # 158 条单测
 npm run lint      # ESLint
 npm run dev       # 本地起 workerd（KV 是本地模拟的）
 ```
@@ -107,6 +109,9 @@ npx --yes wrangler@4 deploy
 | GET | `/api/status/key/{key}` | 确认页用（confirm key 本身是凭据）|
 | POST | `/api/confirm/{key}` · `/api/reject/{key}` | 车主确认 / 拒绝，幂等 |
 | GET | `/api/history/{token}` | 车主通知历史（最多 50 条，不含坐标）|
+| GET | `/api/owner/{token}` | 车主自助管理：读自己的配置（称呼 / Bark / Webhook / 车牌 / scan_id）|
+| POST | `/api/owner/{token}` | 局部更新配置（换 Bark Key 会同步换索引；新 Key 不能是别人的）|
+| POST | `/api/owner/{token}/delete` | 删除我的数据（必须 `{"confirm": true}`；同时清掉二维码与通知记录）|
 | GET | `/s/c?k={key}` | 短链 → 302 到 `/confirm?key=…` |
 
 场景白名单：`小区` `商场` `路边` `停车场出口` `地下车库` `医院/学校` `景区` `加油站` `其他`
@@ -161,10 +166,10 @@ npx --yes wrangler@4 deploy
 src/
   app.js            路由表 + 地域门禁 + 依赖注入（KV / fetch / 时钟）
   index.js          Worker 入口（未捕获异常统一 500，不吐栈）
-  handlers/         register · notify · status · confirm · history · scan
+  handlers/         register · notify · status · confirm · history · scan · owner
   lib/              config · kvstore · validate · ratelimit · channels · geocode · ids · http
-public/             静态页（index/register/confirm/qr/print/privacy）+ common.js + style.css + vendor/qrcode.min.js
-tests/              148 条单测（内存 KV + 假 fetch）
+public/             静态页（index/register/confirm/qr/print/manage/privacy）+ common.js + i18n.js + style.css + vendor/qrcode.min.js
+tests/              158 条单测（内存 KV + 假 fetch）
 public/i18n.js      简体 / 繁體 / English 字典 + 文本节点替换（?lang= / localStorage / navigator）
 docs/               部署手册（deploy.md）
 THIRD-PARTY-LICENSES.md  随前端分发的第三方代码许可（qrcode 1.5.1, MIT）
@@ -174,8 +179,8 @@ THIRD-PARTY-LICENSES.md  随前端分发的第三方代码许可（qrcode 1.5.1,
 
 按价值排序：
 
-1. **车主自助管理**：换 Bark Key / 加删车牌 / 解绑 / 静音时段 / 删除自己的数据（现在只能重新注册）
-2. **拒绝后的二次触达**：车主点「暂时不便」后，申请人能再催一次或换句话再说
+1. ~~**车主自助管理**~~ ✅ 已做（`public/manage.html` + `/api/owner/{token}`：改称呼 / 换 Bark Key / 换 Webhook / 增删车牌 / **删除我的数据**）；**静音时段还没做**（要产品决定：挪车是紧急场景，静音可能挡掉真被堵的人）
+2. ~~**拒绝后的二次触达**~~ ✅ 已做（车主拒绝后扫码者可「再提醒一次」，标题带「再次提醒」，每条通知只允许一次且吃 IP 冷却）
 3. **轻量统计**：通知量、确认率、失败率（走 Analytics Engine，不占 KV 写额度）
 4. ~~**失败原因可见**~~ ✅ 已做（`/api/status` 回 `delivery.reasons` 原因码 + 前端翻成人话）
 5. ~~**繁体 / 英文**~~ ✅ 已做（`public/i18n.js`：简体 / 繁體 / English，覆盖 register + confirm 页）

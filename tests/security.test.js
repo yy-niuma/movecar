@@ -35,7 +35,7 @@ describe('地域门禁', () => {
     const r = await h.call('GET', '/api/health', { headers: { 'CF-IPCountry': 'US' } });
     expect(r.status).toBe(200);
     expect(r.data.ok).toBe(true);
-    expect(r.data.version).toBe('1.0.8');
+    expect(r.data.version).toBe('1.1.0');
   });
 
   it('GEO_GATE=off 时任何国家都能访问', async () => {

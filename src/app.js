@@ -8,6 +8,7 @@ import { handleNotify } from './handlers/notify.js';
 import { handleStatus, handleStatusByKey } from './handlers/status.js';
 import { handleConfirm, handleReject } from './handlers/confirm.js';
 import { handleHistory } from './handlers/history.js';
+import { handleOwnerDelete, handleOwnerGet, handleOwnerUpdate } from './handlers/owner.js';
 import { handleScan, handleQr } from './handlers/scan.js';
 
 const decode = (s) => decodeURIComponent(s);
@@ -21,6 +22,7 @@ const READ_LIMITS = [
   [/^\/api\/qr\//, 'qr', (cfg) => cfg.maxScanPerHourPerIp],
   [/^\/api\/history\//, 'history', (cfg) => cfg.maxScanPerHourPerIp],
   [/^\/api\/status\//, 'status', (cfg) => cfg.maxScanPerHourPerIp],
+  [/^\/api\/owner\//, 'owner', (cfg) => cfg.maxScanPerHourPerIp],
 ];
 
 function handleHealth(ctx) {
@@ -44,6 +46,9 @@ export const ROUTES = [
   ['GET', /^\/api\/status\/([^/]+)$/, (ctx, m) => handleStatus(ctx, decode(m[1]))],
   ['POST', /^\/api\/confirm\/([^/]+)$/, (ctx, m) => handleConfirm(ctx, decode(m[1]))],
   ['POST', /^\/api\/reject\/([^/]+)$/, (ctx, m) => handleReject(ctx, decode(m[1]))],
+  ['POST', /^\/api\/owner\/([^/]+)\/delete$/, (ctx, m) => handleOwnerDelete(ctx, decode(m[1]))],
+  ['GET', /^\/api\/owner\/([^/]+)$/, (ctx, m) => handleOwnerGet(ctx, decode(m[1]))],
+  ['POST', /^\/api\/owner\/([^/]+)$/, (ctx, m) => handleOwnerUpdate(ctx, decode(m[1]))],
   ['GET', /^\/api\/history\/([^/]+)$/, (ctx, m) => handleHistory(ctx, decode(m[1]))],
   ['GET', /^\/api\/scan\/([^/]+)$/, (ctx, m) => handleScan(ctx, decode(m[1]))],
   ['GET', /^\/api\/qr\/([^/]+)$/, (ctx, m) => handleQr(ctx, decode(m[1]))],

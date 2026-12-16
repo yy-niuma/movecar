@@ -79,6 +79,15 @@ export class KVStore {
     await this.kv.put(KEYS.ownerByBark(barkKey), token);
   }
 
+  /** 改 Bark Key / 删除车主时要动的索引。 */
+  async deleteOwnerByBarkKey(barkKey) {
+    if (barkKey) await this.kv.delete(KEYS.ownerByBark(barkKey));
+  }
+
+  async deleteOwner(token) {
+    await this.kv.delete(KEYS.owner(token));
+  }
+
   // ── 二维码（scan） ─────────────────────────────────
   async getScan(scanId) {
     if (!scanId) return null;
@@ -87,6 +96,10 @@ export class KVStore {
 
   async setScan(scanId, data) {
     await this.kv.put(KEYS.scan(scanId), JSON.stringify(data));
+  }
+
+  async deleteScan(scanId) {
+    await this.kv.delete(KEYS.scan(scanId));
   }
 
   // ── 通知 ──────────────────────────────────────────
@@ -107,6 +120,15 @@ export class KVStore {
 
   async setNotificationKey(confirmKey, id, ttlSeconds) {
     await this.kv.put(KEYS.notifKey(confirmKey), String(id), ttlOption(ttlSeconds));
+  }
+
+  // 车主「删除我的数据」用：通知记录与确认 key 索引一起清掉
+  async deleteNotification(id) {
+    await this.kv.delete(KEYS.notif(id));
+  }
+
+  async deleteNotificationKey(confirmKey) {
+    await this.kv.delete(KEYS.notifKey(confirmKey));
   }
 
   /** 当天已送达条数 —— 直接数 history（省掉一个 rate: 计数键的每次写入）。 */
@@ -156,6 +178,10 @@ export class KVStore {
     list.unshift(entry);
     if (list.length > HISTORY_LIMIT) list.length = HISTORY_LIMIT;
     await this.kv.put(KEYS.history(token), JSON.stringify(list));
+  }
+
+  async deleteHistory(token) {
+    await this.kv.delete(KEYS.history(token));
   }
 }
 

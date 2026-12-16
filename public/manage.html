@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>车主管理 - 扫码挪车</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .card { text-align: left; padding: 32px 28px; max-width: 560px; }
+  h1 { font-size: 22px; margin-bottom: 6px; }
+  .subtitle { margin-bottom: 18px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: #555; margin-bottom: 6px; font-weight: 600; }
+  .hint { font-size: 12px; color: #999; margin-top: 6px; line-height: 1.6; }
+  textarea { width: 100%; padding: 12px 14px; border: 2px solid #e8e8e8; border-radius: 12px;
+    font-size: 15px; font-family: inherit; min-height: 88px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .danger { background: #fff5f5; border: 1px solid #ffd6d6; border-radius: 14px; padding: 16px; margin-top: 26px; }
+  .danger h2 { font-size: 15px; color: #b42318; margin-bottom: 8px; }
+  .danger p { font-size: 12px; color: #8a1c12; line-height: 1.7; margin-bottom: 10px; }
+  .btn-danger { background: #b42318; color: #fff; border: none; padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; font-weight: 700; cursor: pointer; }
+  .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
+  .links a { color: #4f46e5; font-size: 13px; margin-right: 12px; }
+  .mono { font-family: 'Courier New', monospace; background: #f4f4f8; padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>车主自助管理</h1>
+  <p class="subtitle">用注册时拿到的 Token 管理你的挪车牌 / 推送方式</p>
+
+  <div class="field">
+    <label for="token">Token</label>
+    <input type="text" id="token" placeholder="粘贴你的 Token（注册成功时给的 16 位）" autocomplete="off">
+    <p class="hint">Token 就是凭据，别发给别人 —— 拿到它的人可以改你的配置，也可以删掉你的数据。</p>
+  </div>
+  <div class="row">
+    <button class="gen-btn" id="loadBtn" type="button" onclick="loadOwner()">读取我的配置</button>
+  </div>
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+
+  <div id="editBox" style="display:none;margin-top:22px;">
+    <div class="field">
+      <label for="name">您的称呼</label>
+      <input type="text" id="name" maxlength="24">
+    </div>
+    <div class="field">
+      <label for="bark_key">Bark Key（iOS 推送）</label>
+      <input type="text" id="bark_key" autocomplete="off">
+      <p class="hint">留空就是不用 Bark；Bark 和 Webhook 至少要留一个。</p>
+    </div>
+    <div class="field">
+      <label for="webhook_url">Webhook 地址（可选 · 安卓也能收）</label>
+      <input type="text" id="webhook_url" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="plates">车牌号（一行一个，最多 5 个）</label>
+      <textarea id="plates" spellcheck="false"></textarea>
+      <p class="hint">支持内地蓝/绿牌、港澳入出内地（粤Z1234港 / 粤Z1234澳）、香港本地牌（AB1234）、澳门本地牌（MA1234）。</p>
+    </div>
+    <div class="links" id="links"></div>
+    <div class="row">
+      <button class="gen-btn" id="saveBtn" type="button" onclick="saveOwner()">保存修改</button>
+    </div>
+
+    <div class="danger">
+      <h2>删除我的数据</h2>
+      <p>
+        会立即删除：车主记录、Bark 索引、二维码（扫码直接失效）、通知历史，以及历史里还找得到的通知记录与确认链接。
+        更早的通知记录会按 TTL 自然过期（最多 7 天）。<strong>删除后不可恢复</strong>，要恢复只能重新注册。
+      </p>
+      <label class="hint" style="display:flex;gap:8px;align-items:center;">
+        <input type="checkbox" id="deleteAck" style="width:auto;"> 我确认要删除这个 Token 的全部数据
+      </label>
+      <div class="row">
+        <button class="btn-danger" id="deleteBtn" type="button" disabled onclick="deleteOwner()">删除我的数据</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script>
+const API_BASE = ''; // 同源部署（Worker Assets）
+const qs = new URLSearchParams(window.location.search);
+if (qs.get('token')) document.getElementById('token').value = qs.get('token');
+
+document.getElementById('deleteAck').addEventListener('change', (e) => {
+  document.getElementById('deleteBtn').disabled = !e.target.checked;
+});
+
+function token() { return document.getElementById('token').value.trim(); }
+
+function fillForm(data) {
+  document.getElementById('name').value = data.name || '';
+  document.getElementById('bark_key').value = data.bark_key || '';
+  document.getElementById('webhook_url').value = data.webhook_url || '';
+  document.getElementById('plates').value = (data.license_plates || []).join('\n');
+  const links = document.getElementById('links');
+  links.innerHTML = '';
+  if (data.scan_id) {
+    const s = document.createElement('span');
+    s.className = 'hint';
+    s.textContent = 'Scan ID：';
+    const code = document.createElement('span');
+    code.className = 'mono';
+    code.textContent = data.scan_id;
+    links.appendChild(s);
+    links.appendChild(code);
+    links.appendChild(document.createElement('br'));
+    for (const [href, text] of [
+      ['/qr.html?scan_id=' + encodeURIComponent(data.scan_id), '打开二维码页'],
+      ['/print.html?scan_id=' + encodeURIComponent(data.scan_id), '去打印挪车码'],
+    ]) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.textContent = text;
+      a.target = '_blank';
+      links.appendChild(a);
+    }
+  }
+  document.getElementById('editBox').style.display = 'block';
+}
+
+async function loadOwner() {
+  const t = token();
+  if (!t) { showErr('请先填 Token'); return; }
+  try {
+    const resp = await fetch(API_BASE + '/api/owner/' + encodeURIComponent(t));
+    const data = await resp.json();
+    if (!resp.ok) { showErr(data.detail || '读取失败'); return; }
+    fillForm(data);
+    showOk('已读取你的配置');
+  } catch (_) {
+    showErr('网络错误，请稍后重试');
+  }
+}
+
+async function saveOwner() {
+  const t = token();
+  if (!t) { showErr('请先填 Token'); return; }
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.textContent = '保存中...';
+  try {
+    const resp = await fetch(API_BASE + '/api/owner/' + encodeURIComponent(t), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: document.getElementById('name').value.trim(),
+        bark_key: document.getElementById('bark_key').value.trim(),
+        webhook_url: document.getElementById('webhook_url').value.trim(),
+        license_plates: document.getElementById('plates').value.split(/\r?\n|,|，|、/).map(s => s.trim()).filter(Boolean),
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) { showErr(data.detail || '保存失败'); return; }
+    fillForm(data);
+    showOk('已保存');
+  } catch (_) {
+    showErr('网络错误，请稍后重试');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '保存修改';
+  }
+}
+
+async function deleteOwner() {
+  const t = token();
+  if (!t) { showErr('请先填 Token'); return; }
+  if (!confirm('确定删除？删除后二维码立即失效，且不可恢复。')) return;
+  const btn = document.getElementById('deleteBtn');
+  btn.disabled = true;
+  btn.textContent = '删除中...';
+  try {
+    const resp = await fetch(API_BASE + '/api/owner/' + encodeURIComponent(t) + '/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: true }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) { showErr(data.detail || '删除失败'); return; }
+    document.getElementById('editBox').style.display = 'none';
+    document.getElementById('token').value = '';
+    showOk('已删除 ' + (data.purged_notifications || 0) + ' 条通知记录，车主数据已清空');
+  } catch (_) {
+    showErr('网络错误，请稍后重试');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '删除我的数据';
+  }
+}
+</script>
+</body>
+</html>

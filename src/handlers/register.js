@@ -41,6 +41,7 @@ export async function handleRegister(ctx) {
     bark_key,
     webhook_url,
     license_plates: plates,
+    scan_id: scanId,
     created_at: createdAt,
   };
 

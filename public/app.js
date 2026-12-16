@@ -536,9 +536,59 @@ function pollOwnerConfirmation() {
       .then(r => r.json())
       .then(data => {
         if (data.status === "confirmed") { clearInterval(interval2); showConfirmedView(data); }
-        else if (data.status === "rejected") { clearInterval(interval2); document.getElementById("waitingView").style.display = "none"; document.getElementById("formView").style.display = "block"; showErr("车主暂时无法挪车，请谅解"); }
+        else if (data.status === "rejected") { clearInterval(interval2); showRejectedView(); }
       }).catch(() => {});
   }, 5000);
+}
+
+/** 车主拒绝了：给一个「再提醒一次」的出口（服务端每条通知只允许一次，且吃 IP 冷却）。 */
+function showRejectedView() {
+  document.getElementById("waitingView").style.display = "none";
+  document.getElementById("formView").style.display = "none";
+  document.getElementById("rejectedView").style.display = "block";
+  document.getElementById("nudgeTip").textContent = "";
+  document.getElementById("nudgeBtn").disabled = false;
+  document.getElementById("nudgeBtn").style.display = "block";
+  focusView("rejectedView");
+}
+
+/** POST {pending_id} —— 车主已拒绝时服务端走「再提醒」分支。 */
+function doNudge() {
+  if (!pendingId) return;
+  const btn = document.getElementById("nudgeBtn");
+  const tip = document.getElementById("nudgeTip");
+  btn.disabled = true;
+  btn.textContent = "提醒中...";
+  fetch(API_BASE + "/api/notify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pending_id: pendingId }),
+  })
+    .then(r => r.json().then(data => ({ ok: r.ok, status: r.status, data })))
+    .then(({ ok, status, data }) => {
+      btn.textContent = "🔔 再提醒车主一次";
+      if (ok && data.success) {
+        btn.style.display = "none";
+        document.getElementById("rejectedView").style.display = "none";
+        document.getElementById("waitingView").style.display = "block";
+        document.getElementById("waitingIcon").textContent = "🔄";
+        document.getElementById("waitingTitle").textContent = "已再次提醒车主";
+        document.getElementById("waitingDesc").textContent = "请稍候，车主确认后会通知您";
+        document.getElementById("waitingTip").textContent = "";
+        pollOwnerConfirmation();
+      } else if (status === 429) {
+        btn.style.display = "none";
+        tip.textContent = data.detail || "暂时不能再提醒了";
+      } else {
+        btn.disabled = false;
+        tip.textContent = data.detail || "提醒失败，请稍后重试";
+      }
+    })
+    .catch(() => {
+      btn.disabled = false;
+      btn.textContent = "🔔 再提醒车主一次";
+      tip.textContent = "网络错误，请稍后重试";
+    });
 }
 
 function showConfirmedView(data) {

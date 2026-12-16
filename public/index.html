@@ -168,6 +168,16 @@
     <button type="button" class="back-btn" style="margin-top:12px;" onclick="backToForm()">返回修改</button>
   </div>
 
+  <!-- 车主已拒绝视图（可以再提醒一次） -->
+  <div class="waiting-view" id="rejectedView" style="display:none;">
+    <div class="icon">😔</div>
+    <h2 id="rejectedTitle">车主暂时无法挪车</h2>
+    <p id="rejectedDesc">车主回复暂时不便。若确实被挡住出不来，可以再提醒一次。</p>
+    <button type="button" class="submit-btn" id="nudgeBtn" style="margin-top:16px;" onclick="doNudge()">🔔 再提醒车主一次</button>
+    <p id="nudgeTip" style="color:#999;font-size:13px;margin-top:8px;"></p>
+    <button type="button" class="back-btn" style="margin-top:12px;" onclick="backToForm()">返回</button>
+  </div>
+
   <!-- 车主已确认视图 -->
   <div class="success-view" id="confirmedView" style="display:none;">
     <div class="icon">✅</div>

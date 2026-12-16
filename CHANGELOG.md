@@ -1,6 +1,37 @@
 # 更新日志
 
+## 1.1.0（2026-12-16）
+
+批次 C（产品功能）：车主自助管理 + 拒绝后二次触达。
+
+- **车主自助管理**：`/api/owner/{token}` 三个接口 + `public/manage.html`。
+  - `GET` 读自己的配置（称呼 / bark_key / webhook_url / 车牌 / scan_id / 渠道列表），响应 no-store；
+  - `POST` 局部更新：只传要改的字段；规则复用 `validateRegister`（新加的 `validateOwnerUpdate`
+    把 patch 合并进现有记录再过一遍校验，注册能过的修改才能过）；换 Bark Key 时同步换
+    `owner_bark:` 索引，且新 Key 不能是别人的（它是投递凭据）；
+  - `POST /api/owner/{token}/delete` 删除我的数据：必须 `{ "confirm": true }`，删 owner /
+    owner_bark / scan / history，再把 history 里指得到的通知记录连同它们的确认 key 索引一起删
+    （返回 `purged_notifications`）。更早（超过 history 50 条上限）的通知记录按 TTL 自然过期，接口如实写明。
+  - token 即凭据（16 位随机、只在注册时下发、不进二维码），所以这几个接口不需要额外登录。
+- **拒绝后二次触达**：车主点「暂时不便」后，扫码的人可以**再提醒一次**。
+  服务端 `releaseDelayed` 多一个 `rejected` 分支：每条通知最多催 1 次（`MAX_NUDGES = 1`），
+  催的时候照样过 `checkNotifyAllowed`（同 IP 对同车主 5 分钟冷却 + 每小时上限）并记账，
+  通知标题带「（再次提醒）」，记录里写 `nudge_count`，状态回到 `pending` 让车主还能改口确认；
+  超过次数返回 429 `nudge_limit`。前端新增「车主已拒绝」视图 + `doNudge()`。
+- 注册时把 `scan_id` 写进 owner 记录（删除时才知道要清哪个二维码）。
+- kvstore 补 `deleteOwner / deleteOwnerByBarkKey / deleteScan / deleteHistory /
+  deleteNotification / deleteNotificationKey`。
+- 新增 `tests/owner.test.js`（10 条）：读配置 / 局部更新 / 换 Bark Key 换索引 / 抢别人的 Key 被拒 /
+  校验复用 / 删除要 confirm / 删除后六个键全清且扫码与确认链接都 404 / 再提醒一次成功且只一次 /
+  冷却挡住连点 / 正常 wait 中的通知不会被当成再提醒。测试 148 → 158。
+- 浏览器实测（wrangler dev）：`manage.html?token=…` 读到 name=管理测试、plates=粤B12345,AB1234、
+  链接指向 qr/print 页；改称呼保存成功；勾确认后删除 → 「已删除 0 条通知记录，车主数据已清空」，
+  随后 `/api/scan/<scan>` 变 404。
+- 版本 → 1.1.0（新增功能，非补丁）。静音时段**没做**：挪车是紧急场景，静音可能挡掉真被堵的人，
+  要产品拍板。
+
 ## 1.0.8（2026-12-16）
+
 
 多语言（批次 B 的 ②）—— 港车北上 / 澳车北上车主现在能看繁體：
 

@@ -117,6 +117,21 @@ export function validateRegister(body, cfg) {
   return { ok: true, value: { name, bark_key, webhook_url, plates } };
 }
 
+/**
+ * 车主自助修改：把 patch 合并进现有记录，再走一遍 validateRegister ——
+ * 规则只有一处，注册能过的修改才能过（不会出现「改的时候能存坏数据」）。
+ */
+export function validateOwnerUpdate(owner, body, cfg) {
+  const has = (key) => body && Object.prototype.hasOwnProperty.call(body, key);
+  const merged = {
+    name: has('name') ? body.name : owner?.name,
+    bark_key: has('bark_key') ? body.bark_key : owner?.bark_key,
+    webhook_url: has('webhook_url') ? body.webhook_url : owner?.webhook_url,
+    license_plates: has('license_plates') ? body.license_plates : owner?.license_plates,
+  };
+  return validateRegister(merged, cfg);
+}
+
 export function validateNotify(body, cfg) {
   const scenario = sanitizeText(body?.scenario, 20);
   if (!VALID_SCENARIOS.has(scenario)) {
