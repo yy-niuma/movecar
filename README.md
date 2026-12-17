@@ -56,7 +56,7 @@ npx --yes wrangler@4 deploy
 | 存储 | Cloudflare KV（绑定名 `SCAN_KV`）；一次带定位的通知 = 4 次 KV 写 |
 | 推送 | Bark（iOS）+ 任意 https Webhook（ntfy / 自建机器人 / 企业微信机器人 …）|
 | 测试 | Vitest，内存 KV + 假 fetch，不发外网、不装 workerd；190 条 4 秒跑完；覆盖率门槛 lines/statements/functions ≥ 95%、branches ≥ 85%（只统计 `src/`）|
-| 端到端 | `scripts/e2e-smoke.mjs` 真起 `wrangler dev`（workerd）+ 本地假 Bark，15 项，CI 里有独立 `e2e` job |
+| 端到端 | `scripts/e2e-smoke.mjs` 真起 `wrangler dev`（workerd）+ 本地假 Bark，16 项，CI 里有独立 `e2e` job |
 
 ## 目录结构
 
