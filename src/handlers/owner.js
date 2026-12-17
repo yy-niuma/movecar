@@ -1,5 +1,6 @@
 import { json, readJson } from '../lib/http.js';
 import { validateOwnerUpdate } from '../lib/validate.js';
+import { MUTE_DEFAULT } from '../lib/mute.js';
 
 /**
  * 车主自助管理：GET / POST /api/owner/{token}，POST /api/owner/{token}/delete
@@ -24,6 +25,12 @@ function ownerView(owner) {
       ...(owner.bark_key ? ['bark'] : []),
       ...(owner.webhook_url ? ['webhook'] : []),
     ],
+    // 静音时段（夜间免打扰）。老车主记录里没有这三个字段 → 关闭 + 默认窗口。
+    mute: {
+      enabled: Boolean(owner.mute_enabled),
+      start: owner.mute_start || MUTE_DEFAULT.start,
+      end: owner.mute_end || MUTE_DEFAULT.end,
+    },
   };
 }
 
@@ -43,7 +50,7 @@ export async function handleOwnerUpdate(ctx, token) {
   const body = await readJson(ctx.request);
   const validated = validateOwnerUpdate(owner, body, cfg);
   if (!validated.ok) return json({ detail: validated.error }, 400, ctx);
-  const { name, bark_key, webhook_url, plates } = validated.value;
+  const { name, bark_key, webhook_url, plates, mute_enabled, mute_start, mute_end } = validated.value;
 
   // 换了 Bark Key：新 Key 不能是别人的（它是投递凭据），旧索引要删掉
   const oldBark = owner.bark_key || '';
@@ -60,6 +67,9 @@ export async function handleOwnerUpdate(ctx, token) {
     bark_key,
     webhook_url,
     license_plates: plates,
+    mute_enabled,
+    mute_start,
+    mute_end,
     updated_at: new Date(nowMs).toISOString(),
   };
   await store.setOwner(token, next);

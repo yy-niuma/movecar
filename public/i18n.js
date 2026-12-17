@@ -65,6 +65,12 @@
     '操作失败': '操作失敗',
     '操作失败，请稍后重试': '操作失敗，請稍後重試',
     '确定要拒绝吗？对方将收到拒绝通知。': '確定要拒絕嗎？對方將收到拒絕通知。',
+    // manage.html —— 夜间免打扰（静音时段）
+    '开启夜间免打扰（静音时段）': '開啟夜間免打擾（靜音時段）',
+    '开始时间': '開始時間',
+    '结束时间': '結束時間',
+    '时段内默认不推送；扫码页会告知对方「车主已开启免打扰」，并给一个「仍然立即通知」按钮可紧急穿透（穿透的推送标题带 🌙 标记）。按北京时间（UTC+8）计算，支持跨零点，例如 23:00 → 07:00。':
+      '時段內預設不推播；掃碼頁會告知對方「車主已開啟免打擾」，並給一個「仍然立即通知」按鈕可緊急穿透（穿透的推播標題帶 🌙 標記）。按北京時間（UTC+8）計算，支援跨零點，例如 23:00 → 07:00。',
   };
 
   const EN = {
@@ -120,6 +126,12 @@
     '操作失败': 'Action failed',
     '操作失败，请稍后重试': 'Action failed, please try again',
     '确定要拒绝吗？对方将收到拒绝通知。': 'Decline? The other person will be notified.',
+    // manage.html —— 夜间免打扰（静音时段）
+    '开启夜间免打扰（静音时段）': 'Turn on quiet hours (do not disturb)',
+    '开始时间': 'From',
+    '结束时间': 'To',
+    '时段内默认不推送；扫码页会告知对方「车主已开启免打扰」，并给一个「仍然立即通知」按钮可紧急穿透（穿透的推送标题带 🌙 标记）。按北京时间（UTC+8）计算，支持跨零点，例如 23:00 → 07:00。':
+      "No push during these hours. The scan page tells the requester you're on quiet hours and offers a \"Notify anyway\" button to break through (that push has a 🌙 marker). Times are Beijing time (UTC+8); a window may cross midnight, e.g. 23:00 → 07:00.",
   };
 
   const DICT = {

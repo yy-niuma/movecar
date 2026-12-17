@@ -9,7 +9,7 @@
  * 绝不让统计把业务搞挂 —— 所以这里所有异常都吞掉，只返回 false。
  *
  * 数据结构（在 wrangler.jsonc 里绑定，dataset 名 movecar_stats）：
- *   blobs[0]  = 事件名：register | notify_ok | notify_fail | nudge_ok | nudge_fail | confirm | reject
+ *   blobs[0]  = 事件名：register | notify_ok | notify_fail | notify_muted | nudge_ok | nudge_fail | confirm | reject
  *   blobs[1]  = 场景（小区 / 路边 / …），没有就空串
  *   blobs[2]  = 原因码或渠道（timeout / http_500 / bark+webhook / …），没有就空串
  *   doubles[0] = 1（方便 SQL 里 SUM(double1) 计数）
@@ -20,6 +20,7 @@ export const STATS_EVENTS = [
   'register',
   'notify_ok',
   'notify_fail',
+  'notify_muted',
   'nudge_ok',
   'nudge_fail',
   'confirm',

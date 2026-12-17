@@ -5,6 +5,7 @@ import { checkNotifyAllowed, clientIp, recordNotifyAttempt } from '../lib/rateli
 import { deliverNotification } from '../lib/channels.js';
 import { locationLine } from '../lib/geocode.js';
 import { deliveryReasonCode, statsEvent } from '../lib/stats.js';
+import { muteConfigOf, inMuteWindow, muteEndMs, formatHm } from '../lib/mute.js';
 
 /** 二维码里的 scan_id → 车主记录（不把 token 交给扫码者）。 */
 async function resolveOwner(ctx, body) {
@@ -30,12 +31,41 @@ function confirmLink(ctx, confirmKey) {
 /** 车主拒绝后，扫码的人最多还能再催几次（1 = 只能再来一次）。 */
 const MAX_NUDGES = 1;
 
+/**
+ * 静音时段里被挡下的响应。
+ *
+ * 关键设计：**不是硬拒**。返回体告诉扫码者「车主开了夜间免打扰、几点结束」，
+ * 并且 `can_preempt: true` —— 前端会挂一个「仍然立即通知」按钮，带 `preempt: true`
+ * 再发一次就立刻推。既挡住半夜的琐事打扰，又不会把真被堵住的人堵死。
+ */
+function mutedResponse(ctx, mute, nowMs) {
+  const until = muteEndMs(nowMs, mute, ctx.cfg.timezoneOffsetHours);
+  const start = formatHm(mute.start);
+  const end = formatHm(mute.end);
+  return json(
+    {
+      success: false,
+      muted: true,
+      can_preempt: true,
+      mute_start: start,
+      mute_end: end,
+      mute_until: new Date(until).toISOString(),
+      message: `车主已开启夜间免打扰（${start}–${end}），本次没有推送。如果确实急着挪车，请点「仍然立即通知」。`,
+    },
+    200,
+    ctx,
+  );
+}
+
 /** 真正投递 + 落库 + 记历史。返回 {ok, status, results}。 */
-async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat, lon, notifId, confirmKey, submittedAt, nudgeCount = 0, isNudge = false }) {
+async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat, lon, notifId, confirmKey, submittedAt, nudgeCount = 0, isNudge = false, preempt = false }) {
   const { cfg, store, fetchImpl } = ctx;
   const locationInfo = await locationLine(lat, lon, cfg, fetchImpl, ctx.nowMs);
   const link = confirmLink(ctx, confirmKey);
-  const title = `🔔 ${scenario}${isNudge ? '（再次提醒）' : ''}`;
+  // 越过夜间免打扰的紧急通知：标题前缀换掉，车主一眼能分出来（这是什么、为什么会响）
+  const title = `${preempt ? '🌙⚠️ ' : '🔔 '}${scenario}${isNudge ? '（再次提醒）' : ''}${
+    preempt ? '（越过免打扰）' : ''
+  }`;
   const body =
     `${car_plate ? `被挡:${car_plate}\n` : ''}${locationInfo}` +
     `请确认是否能够挪车\n\n确认码: ${confirmKey}\n链接: ${link}`;
@@ -75,6 +105,7 @@ async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat,
     success: delivery.ok,
     delivery: delivery.results,
     nudge_count: nudgeCount,
+    preempt: Boolean(preempt),
   };
   await store.setNotification(notifId, record, cfg.notifTtlSeconds);
   await store.setNotificationKey(confirmKey, notifId, cfg.notifTtlSeconds);
@@ -124,6 +155,15 @@ async function releaseDelayed(ctx, pendingId, body) {
   const owner = await store.getOwner(notif.token);
   if (!owner) return json({ detail: '车主不存在' }, 404, ctx);
 
+  // 静音时段同样管住「30 秒延迟后自动发送」与「再提醒」—— 否则延迟一过就穿过去了。
+  // preempt 认两处：这次请求体带的，或者这条通知当初进静默期时就带着的（扫码者点了「仍然立即通知」）
+  const preempt = body?.preempt === true || notif.preempt === true;
+  const mute = muteConfigOf(owner);
+  if (!preempt && inMuteWindow(nowMs, mute, cfg.timezoneOffsetHours)) {
+    statsEvent(ctx, 'notify_muted', { scenario: notif.scenario || '', reason: 'mute_window' });
+    return mutedResponse(ctx, mute, nowMs);
+  }
+
   const ip = clientIp(ctx.request);
   if (isNudge) {
     // 再提醒走同一套限流：同 IP 对同车主 5 分钟冷却 + 每小时上限
@@ -155,6 +195,7 @@ async function releaseDelayed(ctx, pendingId, body) {
     submittedAt: notif.submitted_at || new Date(nowMs).toISOString(),
     nudgeCount: Number(notif.nudge_count || 0) + (isNudge ? 1 : 0),
     isNudge,
+    preempt,
   });
   if (isNudge) await recordNotifyAttempt(store, cfg, { ip, ownerToken: owner.token, nowMs });
 
@@ -198,6 +239,15 @@ export async function handleNotify(ctx) {
     );
   }
 
+  // 夜间免打扰：窗口内默认不推，除非扫码者显式点「仍然立即通知」(preempt: true)。
+  // 注意这里**不记** recordNotifyAttempt —— 否则挡下之后再点穿透会被自己的 5 分钟冷却拦住。
+  const preempt = body?.preempt === true;
+  const mute = muteConfigOf(owner);
+  if (!preempt && inMuteWindow(nowMs, mute, cfg.timezoneOffsetHours)) {
+    statsEvent(ctx, 'notify_muted', { scenario: data.scenario, reason: 'mute_window' });
+    return mutedResponse(ctx, mute, nowMs);
+  }
+
   const notifId = crypto.randomUUID();
   const confirmKey = genConfirmKey();
   const submittedAt = new Date(nowMs).toISOString();
@@ -221,6 +271,9 @@ export async function handleNotify(ctx) {
         wait_until: new Date(waitUntilMs).toISOString(),
         requester_lat: 0,
         requester_lon: 0,
+        // 带着「越过免打扰」的意图进静默期：静默期结束再 POST {pending_id} 时
+        // 请求体里不会再有 preempt，所以意图要记在这条通知里（否则穿透会被静音再挡一次）
+        preempt: Boolean(preempt),
         success: false,
       },
       cfg.notifTtlSeconds,
@@ -255,6 +308,7 @@ export async function handleNotify(ctx) {
     notifId,
     confirmKey,
     submittedAt,
+    preempt,
   });
   await recordNotifyAttempt(store, cfg, { ip, ownerToken: owner.token, nowMs });
 

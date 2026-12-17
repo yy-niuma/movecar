@@ -26,7 +26,7 @@ export async function handleRegister(ctx) {
 
   const validated = validateRegister(body, cfg);
   if (!validated.ok) return json({ detail: validated.error }, 400, ctx);
-  const { name, bark_key, webhook_url, plates } = validated.value;
+  const { name, bark_key, webhook_url, plates, mute_enabled, mute_start, mute_end } = validated.value;
 
   if (bark_key) {
     const dup = await store.getOwnerByBarkKey(bark_key);
@@ -43,6 +43,11 @@ export async function handleRegister(ctx) {
     webhook_url,
     license_plates: plates,
     scan_id: scanId,
+    // 静音时段（夜间免打扰）：注册页不填 → 默认关闭 + 默认窗口 23:00→07:00，
+    // 车主之后在管理页 /api/owner/{token} 里打开
+    mute_enabled,
+    mute_start,
+    mute_end,
     created_at: createdAt,
   };
 

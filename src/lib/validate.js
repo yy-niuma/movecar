@@ -5,6 +5,8 @@
  * webhook 必须 https、车牌正则 + 数量上限、message 长度、坐标范围。每次都有单测。
  */
 
+import { parseHm, formatHm, MUTE_DEFAULT } from './mute.js';
+
 export const VALID_SCENARIOS = new Set([
   '小区', '商场', '路边', '停车场出口', '地下车库', '医院/学校', '景区', '加油站', '其他',
 ]);
@@ -77,6 +79,32 @@ export function sanitizeText(raw, maxLen) {
   return text.length > maxLen ? text.slice(0, maxLen) : text;
 }
 
+/**
+ * 静音时段（夜间免打扰）的**形状**校验：只认 HH:MM，不接受任意字符串。
+ * 时间留空 → 用默认窗口；起止相同 → 拒绝（否则「到底要不要静音」两义）。
+ * 这里不判断「现在是否在窗口内」（那是 lib/mute.js 的事）。
+ */
+export function validateMute(body) {
+  const rawEnabled = body?.mute_enabled;
+  const enabled =
+    rawEnabled === true || rawEnabled === 'true' || rawEnabled === 1 || rawEnabled === '1';
+  const startText = sanitizeText(body?.mute_start ?? '', 8) || MUTE_DEFAULT.start;
+  const endText = sanitizeText(body?.mute_end ?? '', 8) || MUTE_DEFAULT.end;
+  const start = parseHm(startText);
+  const end = parseHm(endText);
+  if (start === null) {
+    return { ok: false, error: `静音开始时间格式不对（要 HH:MM，例如 ${MUTE_DEFAULT.start}）` };
+  }
+  if (end === null) {
+    return { ok: false, error: `静音结束时间格式不对（要 HH:MM，例如 ${MUTE_DEFAULT.end}）` };
+  }
+  if (start === end) return { ok: false, error: '静音的开始和结束不能是同一时刻' };
+  return {
+    ok: true,
+    value: { mute_enabled: enabled, mute_start: formatHm(start), mute_end: formatHm(end) },
+  };
+}
+
 export function validateRegister(body, cfg) {
   // 名字会进推送文案、二维码徽标、确认页 —— 一律去掉尖括号/引号/反引号，
   // 这样即使前端哪天误用 innerHTML 也不会被注入。
@@ -114,7 +142,11 @@ export function validateRegister(body, cfg) {
     if (!isValidPlate(plate)) return { ok: false, error: `车牌格式不对：${plate}` };
   }
 
-  return { ok: true, value: { name, bark_key, webhook_url, plates } };
+  // 静音时段（可选）：不填就是「关闭 + 默认窗口」，不填不该报错
+  const mute = validateMute(body);
+  if (!mute.ok) return { ok: false, error: mute.error };
+
+  return { ok: true, value: { name, bark_key, webhook_url, plates, ...mute.value } };
 }
 
 /**
@@ -128,6 +160,10 @@ export function validateOwnerUpdate(owner, body, cfg) {
     bark_key: has('bark_key') ? body.bark_key : owner?.bark_key,
     webhook_url: has('webhook_url') ? body.webhook_url : owner?.webhook_url,
     license_plates: has('license_plates') ? body.license_plates : owner?.license_plates,
+    // 静音时段：局部更新 —— 没传的字段沿用车主当前设置（不能因为改个称呼就把静音关掉）
+    mute_enabled: has('mute_enabled') ? body.mute_enabled : owner?.mute_enabled,
+    mute_start: has('mute_start') ? body.mute_start : owner?.mute_start,
+    mute_end: has('mute_end') ? body.mute_end : owner?.mute_end,
   };
   return validateRegister(merged, cfg);
 }

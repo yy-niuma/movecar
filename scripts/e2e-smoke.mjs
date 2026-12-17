@@ -134,6 +134,61 @@ async function run() {
     });
     check('跨站简单请求（text/plain）被 415 挡下', plain.status === 415);
 
+    // ── 夜间免打扰（静音时段）+ 紧急穿透 ──
+    // 用一位新车主（没有历史冷却记录），窗口设成「现在 ±1 小时（北京时间）」，
+    // 这样不管 CI 在一天里的什么时刻跑，都一定落在窗口里。
+    const bjNow = new Date(Date.now() + 8 * 3600_000);
+    const hm = (ms) => {
+      const d = new Date(ms);
+      return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+    };
+    const reg2 = await api('POST', '/api/register', {
+      body: {
+        name: '静音测试',
+        bark_key: 'barkE2EMute12345',
+        license_plates: ['粤B12345'],
+        mute_enabled: true,
+        mute_start: hm(bjNow.getTime() - 3600_000),
+        mute_end: hm(bjNow.getTime() + 3600_000),
+      },
+    });
+    check('注册时就打开静音时段', reg2.status === 200 && !!reg2.data.scan_id);
+    const scan2 = reg2.data.scan_id;
+    const hitsBefore = barkHits.length;
+
+    const muted = await api('POST', '/api/notify', {
+      headers: { 'CF-Connecting-IP': '203.0.113.9' },
+      body: { scan_id: scan2, scenario: '小区', user_lat: 22.5, user_lon: 114.0 },
+    });
+    check(
+      '静音窗口内不推送（回 muted + can_preempt，假 Bark 没收到新推送）',
+      muted.status === 200 && muted.data.muted === true && muted.data.can_preempt === true && barkHits.length === hitsBefore,
+      `hits=${barkHits.length - hitsBefore}`,
+    );
+
+    const forced = await api('POST', '/api/notify', {
+      headers: { 'CF-Connecting-IP': '203.0.113.9' },
+      body: { scan_id: scan2, scenario: '小区', user_lat: 22.5, user_lon: 114.0, preempt: true },
+    });
+    const forcedHits = barkHits.map(decodeURIComponent).filter((u) => u.includes('越过免打扰'));
+    check(
+      '带 preempt: true 立刻穿透且标题带 🌙 标记（被挡那次不记冷却）',
+      forced.status === 200 && forced.data.success === true && forcedHits.length === 1,
+      `hits=${barkHits.length - hitsBefore}`,
+    );
+
+    const owner2 = await api('GET', `/api/owner/${reg2.data.token}`);
+    check(
+      '管理接口读回静音设置',
+      owner2.status === 200 && owner2.data.mute.enabled === true,
+      JSON.stringify(owner2.data.mute),
+    );
+
+    // 顺手删掉静音测试车主：不删的话它的 bark_key 会留在本地 dev KV 里，
+    // 下次本地再跑这个脚本就会撞「该 Bark Key 已注册」而 400（CI 每次都是干净的，本地不是）
+    const del2 = await api('POST', `/api/owner/${reg2.data.token}/delete`, { body: { confirm: true } });
+    check('静音测试车主也删得掉（本地可重复跑）', del2.status === 200 && del2.data.ok === true);
+
     const del = await api('POST', `/api/owner/${token}/delete`, { body: { confirm: true } });
     check('删除我的数据 200', del.status === 200 && del.data.ok === true);
 

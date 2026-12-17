@@ -135,6 +135,8 @@
       </div>
       <button type="submit" class="submit-btn" id="submitBtn">🔔 通知车主挪车</button>
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      <!-- 车主开了夜间免打扰时（服务端回 muted: true）才显示：一键越过，立即推送 -->
+      <button type="button" class="submit-btn" id="muteBypassBtn" style="display:none;margin-top:12px;" onclick="bypassMute()">🌙 仍然立即通知（越过免打扰）</button>
     </form>
   </div>
 

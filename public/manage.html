@@ -59,6 +59,18 @@
       <textarea id="plates" spellcheck="false"></textarea>
       <p class="hint">支持内地蓝/绿牌、港澳入出内地（粤Z1234港 / 粤Z1234澳）、香港本地牌（AB1234）、澳门本地牌（MA1234）。</p>
     </div>
+    <div class="field">
+      <label class="hint" style="display:flex;gap:8px;align-items:center;font-weight:600;">
+        <input type="checkbox" id="mute_enabled" style="width:auto;"> 开启夜间免打扰（静音时段）
+      </label>
+      <div class="row" style="margin-top:8px;align-items:center;">
+        <label for="mute_start" class="hint">开始时间</label>
+        <input type="time" id="mute_start" step="60">
+        <label for="mute_end" class="hint">结束时间</label>
+        <input type="time" id="mute_end" step="60">
+      </div>
+      <p class="hint">时段内默认不推送；扫码页会告知对方「车主已开启免打扰」，并给一个「仍然立即通知」按钮可紧急穿透（穿透的推送标题带 🌙 标记）。按北京时间（UTC+8）计算，支持跨零点，例如 23:00 → 07:00。</p>
+    </div>
     <div class="links" id="links"></div>
     <div class="row">
       <button class="gen-btn" id="saveBtn" type="button" onclick="saveOwner()">保存修改</button>
@@ -98,6 +110,10 @@ function fillForm(data) {
   document.getElementById('bark_key').value = data.bark_key || '';
   document.getElementById('webhook_url').value = data.webhook_url || '';
   document.getElementById('plates').value = (data.license_plates || []).join('\n');
+  const mute = data.mute || {};
+  document.getElementById('mute_enabled').checked = Boolean(mute.enabled);
+  document.getElementById('mute_start').value = mute.start || '23:00';
+  document.getElementById('mute_end').value = mute.end || '07:00';
   const links = document.getElementById('links');
   links.innerHTML = '';
   if (data.scan_id) {
@@ -153,6 +169,9 @@ async function saveOwner() {
         bark_key: document.getElementById('bark_key').value.trim(),
         webhook_url: document.getElementById('webhook_url').value.trim(),
         license_plates: document.getElementById('plates').value.split(/\r?\n|,|，|、/).map(s => s.trim()).filter(Boolean),
+        mute_enabled: document.getElementById('mute_enabled').checked,
+        mute_start: document.getElementById('mute_start').value || '23:00',
+        mute_end: document.getElementById('mute_end').value || '07:00',
       }),
     });
     const data = await resp.json();

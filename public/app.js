@@ -390,7 +390,7 @@ function doSubmit() {
   doNotify(savedScenario, currentUrgency, selectedMsg, userLat, userLon);
 }
 
-function doNotify(scenario, urgency, message, userLat, userLon) {
+function doNotify(scenario, urgency, message, userLat, userLon, preempt) {
   showLoading("发送中...");
   submitController = new AbortController();
   const timeout = setTimeout(() => {
@@ -405,6 +405,8 @@ function doNotify(scenario, urgency, message, userLat, userLon) {
       // v2：扫码来的通知直接交 scan_id（不再把车主的 token 放在页面上）
       ...(scanId ? { scan_id: scanId } : { token: ownerToken }),
       scenario, message, urgency, user_lat: userLat, user_lon: userLon, car_plate: getCarPlate(),
+      // preempt：越过车主设的夜间免打扰（只有扫码者点了「仍然立即通知」才会带）
+      ...(preempt ? { preempt: true } : {}),
     }),
     signal: submitController.signal,
   }).then(resp => {
@@ -413,8 +415,11 @@ function doNotify(scenario, urgency, message, userLat, userLon) {
   }).then(data => {
     hideLoading();
     if (data.success) {
+      document.getElementById("muteBypassBtn").style.display = "none";
       if (data.pending_id && !userLat) { currentPendingId = data.pending_id; showWaitingCountdown(data.pending_id); }
       else showSuccessView();
+    } else if (data.muted) {
+      showMuted(data);
     } else { showErr("发送失败：" + (data.message || "请稍后重试")); }
   }).catch(err => {
     clearTimeout(timeout);
@@ -422,6 +427,27 @@ function doNotify(scenario, urgency, message, userLat, userLon) {
     if (err.name === "AbortError") showTimeoutRetry();
     else showErr("网络错误，请稍后重试");
   });
+}
+
+// ── 车主开了夜间免打扰：如实告知 + 给一个「仍然立即通知」的紧急通道 ──
+function showMuted(data) {
+  const el = document.getElementById("msg");
+  el.textContent = data.message || "车主已开启夜间免打扰，本次没有推送。";
+  el.className = "msg err";
+  const btn = document.getElementById("muteBypassBtn");
+  if (btn) btn.style.display = "block";
+}
+
+/** 「仍然立即通知」：带 preempt 再发一次（真被堵住的人不该被免打扰挡死）。 */
+function bypassMute() {
+  const msgEl = document.getElementById("msg");
+  msgEl.textContent = "";
+  msgEl.className = "msg";
+  const btn = document.getElementById("muteBypassBtn");
+  if (btn) btn.style.display = "none";
+  const userLat = parseFloat(document.getElementById("userLat").value) || 0;
+  const userLon = parseFloat(document.getElementById("userLon").value) || 0;
+  doNotify(savedScenario, currentUrgency, selectedMsg, userLat, userLon, true);
 }
 
 // ── 环形倒计时 ──

@@ -106,7 +106,7 @@ describe('事件统计（Analytics Engine，可选绑定）', () => {
 
   it('事件名清单是白名单式的（新增事件记得同步）', () => {
     expect(STATS_EVENTS).toEqual([
-      'register', 'notify_ok', 'notify_fail', 'nudge_ok', 'nudge_fail', 'confirm', 'reject',
+      'register', 'notify_ok', 'notify_fail', 'notify_muted', 'nudge_ok', 'nudge_fail', 'confirm', 'reject',
     ]);
   });
 });
