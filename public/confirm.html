@@ -5,28 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>挪车确认</title>
 <link rel="stylesheet" href="style.css">
-<style>
-  .card { text-align: center; padding: 40px 36px; max-width: 420px; }
-  .icon { font-size: 80px; margin-bottom: 20px; }
-  h1 { margin-bottom: 16px; }
-  p { margin-bottom: 20px; }
-</style>
 </head>
 <body>
-<div class="card">
+<div class="card is-text">
+  <div class="lang-switch" data-lang-switch style="margin:0 auto 16px;"></div>
+
   <div id="loading" class="loading" role="status" aria-live="polite">加载中...</div>
 
-  <div class="lang-switch" data-lang-switch></div>
-
   <div id="content" style="display:none;">
-    <div class="icon">🚗</div>
-    <h1>有人需要您挪车</h1>
-    <p>请确认是否能够挪车</p>
+    <div class="state-icon">🚗</div>
+    <h1 class="state-title">有人需要您挪车</h1>
+    <p class="state-desc">请确认是否能够挪车</p>
 
-    <div class="info">
+    <div class="info" style="margin-top:18px;text-align:left;">
       <div class="info-item">
         <span class="info-label">被挡车牌</span>
-        <span class="info-value" id="carPlate" style="font-weight:700;color:#667eea;">-</span>
+        <span class="info-value" id="carPlate">-</span>
       </div>
       <div class="info-item">
         <span class="info-label">场景</span>
@@ -40,22 +34,22 @@
 
     <div id="statusBox" class="status-box" role="status" aria-live="polite" style="display:none;"></div>
 
-    <div class="btn-group" id="btnGroup">
-      <button class="btn btn-confirm" id="confirmBtn" onclick="doConfirm()">✅ 确认挪车</button>
-      <button class="btn btn-reject" id="rejectBtn" onclick="doReject()">❌ 拒绝</button>
+    <div class="btn-stack" id="btnGroup">
+      <button class="btn btn-primary" id="confirmBtn" onclick="doConfirm()">确认挪车</button>
+      <button class="btn btn-ghost" id="rejectBtn" onclick="doReject()">拒绝</button>
     </div>
   </div>
 
   <div id="done" aria-live="polite" style="display:none;">
-    <div class="icon" id="doneIcon">✅</div>
-    <h1 id="doneTitle">操作完成</h1>
-    <p id="doneMsg">感谢您的配合</p>
+    <div class="state-icon ok" id="doneIcon">✓</div>
+    <h1 class="state-title" id="doneTitle">操作完成</h1>
+    <p class="state-desc" id="doneMsg">感谢您的配合</p>
   </div>
 
   <div id="error" role="alert" style="display:none;">
-    <div class="icon">❌</div>
-    <h1>链接已失效</h1>
-    <p>此确认链接已过期或不存在</p>
+    <div class="state-icon err">✕</div>
+    <h1 class="state-title">链接已失效</h1>
+    <p class="state-desc">此确认链接已过期或不存在</p>
   </div>
 </div>
 
@@ -96,9 +90,9 @@ async function loadConfirmPage(key) {
     document.getElementById('scenario').textContent = data.scenario || '-';
     document.getElementById('message').textContent = data.message || '-';
     if (data.status === 'confirmed') {
-      showDone('✅', '已确认', '感谢您的配合');
+      showDone('✓', 'ok', '已确认', '感谢您的配合');
     } else if (data.status === 'rejected') {
-      showDone('❌', '已拒绝', '对方已收到拒绝通知');
+      showDone('✕', 'err', '已拒绝', '对方已收到拒绝通知');
     } else {
       document.getElementById('content').style.display = 'block';
       document.getElementById('loading').style.display = 'none';
@@ -121,16 +115,16 @@ async function doConfirm() {
     });
     const data = await resp.json();
     if (data.ok) {
-      showDone('✅', '确认成功', '已通知对方，请尽快挪车');
+      showDone('✓', 'ok', '确认成功', '已通知对方，请尽快挪车');
     } else {
       showError(data.message || '操作失败');
       btn.disabled = false;
-      btn.textContent = '✅ 确认挪车';
+      btn.textContent = '确认挪车';
     }
   } catch (e) {
     showError('操作失败，请稍后重试');
     btn.disabled = false;
-    btn.textContent = '✅ 确认挪车';
+    btn.textContent = '确认挪车';
   }
 }
 
@@ -146,16 +140,16 @@ async function doReject() {
     });
     const data = await resp.json();
     if (data.ok) {
-      showDone('❌', '已拒绝', '对方已收到拒绝通知');
+      showDone('✕', 'err', '已拒绝', '对方已收到拒绝通知');
     } else {
       showError(data.message || '操作失败');
       btn.disabled = false;
-      btn.textContent = '❌ 拒绝';
+      btn.textContent = '拒绝';
     }
   } catch (e) {
     showError('操作失败');
     btn.disabled = false;
-    btn.textContent = '❌ 拒绝';
+    btn.textContent = '拒绝';
   }
 }
 
@@ -167,10 +161,12 @@ function showError(msg) {
   statusBox.style.display = 'block';
 }
 
-function showDone(icon, title, msg) {
+function showDone(icon, kind, title, msg) {
   document.getElementById('content').style.display = 'none';
   document.getElementById('done').style.display = 'block';
-  document.getElementById('doneIcon').textContent = icon;
+  const iconEl = document.getElementById('doneIcon');
+  iconEl.textContent = icon;
+  iconEl.className = 'state-icon ' + (kind === 'ok' ? 'ok' : 'err');
   document.getElementById('doneTitle').textContent = title;
   document.getElementById('doneMsg').textContent = msg;
   applyI18n();

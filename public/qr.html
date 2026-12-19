@@ -5,54 +5,48 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>二维码 - 扫码挪车</title>
 <link rel="stylesheet" href="style.css">
-<style>
-  .card { text-align: center; padding: 40px 36px; }
-
-  /* Token 自动带入 */
-  .token-display { font-size: 12px; color: #999; margin-bottom: 10px; display: none; }
-  .token-display code { background: #f0f0f0; padding: 2px 6px; border-radius: 4px; font-family: 'Courier New', monospace; }
-
-  /* 使用说明 */
-  .guide { text-align: left; background: #f8f7ff; border: 1px solid #e0dcff; border-radius: 14px; padding: 16px 18px; margin-top: 20px; }
-  .guide-title { font-size: 13px; font-weight: 700; color: #667eea; margin-bottom: 10px; display: flex; align-items: center; gap: 5px; }
-  .guide ol { font-size: 13px; color: #666; padding-left: 18px; line-height: 1.9; }
-  .guide ol li { margin-bottom: 2px; }
-  .guide ol li strong { color: #333; }
-</style>
 </head>
 <body>
 <div class="card">
-  <div class="hero-icon">📱</div>
-  <h1>生成挪车二维码</h1>
-  <p class="subtitle">输入 Token 生成专属挪车码</p>
+  <header class="page-head page-head--center">
+    <h1>生成挪车二维码</h1>
+    <p class="sub">输入 Scan ID 或 Token，生成专属挪车码</p>
+  </header>
 
-  <input type="text" id="tokenInput" aria-label="Scan ID 或 Token" placeholder="请输入或粘贴 Token">
-  <div class="token-display" id="tokenDisplay"></div>
-  <button class="gen-btn" id="genBtn">🎯 生成二维码</button>
+  <div class="field">
+    <label class="sr-only" for="tokenInput">Scan ID 或 Token</label>
+    <input type="text" id="tokenInput" aria-label="Scan ID 或 Token" placeholder="粘贴 Token 或 Scan ID" autocomplete="off" spellcheck="false">
+    <div class="token-display" id="tokenDisplay"></div>
+  </div>
+
+  <button class="btn btn-primary" id="genBtn">生成二维码</button>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
-  <div class="qr-area" id="qrArea">
-    <div class="qr-wrapper">
-      <div id="qrcode"></div>
-    </div>
-    <div class="owner-badge" id="ownerBadge">🚗 车主已认证</div>
+  <div id="qrArea" class="qr-area" style="display:none">
+    <div class="qr-frame"><div id="qrcode"></div></div>
+    <div class="qr-owner" id="ownerBadge"></div>
+
     <div class="action-btns">
-      <button class="action-btn primary" id="downloadBtn">⬇️ 下载二维码</button>
-      <button class="action-btn secondary" id="printBtn">🖨️ 打印</button>
-      <button class="action-btn secondary" id="copyUrlBtn">📋 复制链接</button>
+      <button class="action-btn primary" id="downloadBtn">下载二维码</button>
+      <div class="btn-row">
+        <button class="action-btn" id="printBtn">打印</button>
+        <button class="action-btn" id="copyUrlBtn">复制链接</button>
+      </div>
     </div>
 
-    <div class="guide">
-      <div class="guide-title">📋 使用说明</div>
+    <details class="guide">
+      <summary>使用说明</summary>
       <ol>
         <li><strong>下载或打印</strong>二维码，贴在车窗内侧</li>
         <li>有人需要您挪车时，<strong>扫码</strong>选择情况并留言</li>
         <li>您会收到 <strong>Bark 推送</strong>，显示挪车位置和原因</li>
-        <li>文明停车，方便你我他 🚗</li>
+        <li>文明停车，方便你我他</li>
       </ol>
-    </div>
+    </details>
   </div>
 </div>
+
+<p class="foot-link"><a href="register.html">还没有挪车码？去注册 →</a></p>
 
 <script src="vendor/qrcode.min.js"></script>
 <script src="common.js"></script>
@@ -81,13 +75,20 @@ if (autoScanId) {
   setTimeout(() => document.getElementById('genBtn').click(), 300);
 } else if (autoToken) {
   document.getElementById('tokenInput').value = autoToken;
-  showToken('Token（兼容）：', autoToken);
+  showToken('Token：', autoToken);
   setTimeout(() => document.getElementById('genBtn').click(), 300);
 }
 
 let currentScanId = autoScanId || '';
 let currentToken = autoToken || '';
 let currentUrl = '';
+
+// 改动输入框 → 「生成二维码」恢复成主按钮
+document.getElementById('tokenInput').addEventListener('input', () => {
+  const b = document.getElementById('genBtn');
+  b.classList.add('btn-primary');
+  b.classList.remove('btn-ghost');
+});
 
 document.getElementById('genBtn').addEventListener('click', async () => {
   const input = document.getElementById('tokenInput').value.trim();
@@ -133,16 +134,18 @@ document.getElementById('genBtn').addEventListener('click', async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 220;
     canvas.height = 220;
-    canvas.style.borderRadius = '8px';
     qrDiv.appendChild(canvas);
     QRCode.toCanvas(canvas, notifyUrl, { width: 220 }, (err) => {
       if (err) console.error('QR error:', err);
     });
 
     const badge = document.getElementById('ownerBadge');
-    badge.textContent = `🚗 ${owner.name} · 挪车码`;
+    badge.textContent = `${owner.name} · 挪车码`;
 
     qrArea.style.display = 'block';
+    // 生成后把「生成二维码」降级成次要按钮（同屏两个实心蓝按钮会抢焦点）
+    genBtn.classList.remove('btn-primary');
+    genBtn.classList.add('btn-ghost');
   } catch {
     showErr('网络错误，请稍后重试');
   }
@@ -170,8 +173,8 @@ document.getElementById('copyUrlBtn').addEventListener('click', () => {
   if (navigator.clipboard) {
     navigator.clipboard.writeText(currentUrl).then(() => {
       const btn = document.getElementById('copyUrlBtn');
-      btn.textContent = '✅ 已复制';
-      setTimeout(() => btn.textContent = '📋 复制链接', 1500);
+      btn.textContent = '已复制';
+      setTimeout(() => btn.textContent = '复制链接', 1500);
     });
   }
 });

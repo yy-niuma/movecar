@@ -133,7 +133,7 @@ describe('页面接线', () => {
       ['register.html', '您的称呼'],
       ['register.html', '注册并生成二维码'],
       ['confirm.html', '有人需要您挪车'],
-      ['confirm.html', '✅ 确认挪车'],
+      ['confirm.html', '确认挪车'],
       ['confirm.html', '此确认链接已过期或不存在'],
     ];
     for (const [name, text] of samples) {

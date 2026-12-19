@@ -94,7 +94,15 @@ fail-closed（拿不到 `CF-IPCountry` 也不放行），默认 `CN,HK,MO`（配
   不能长缓存；Assets 自带 ETag，304 很便宜 —— 宁可多一次 304，也不让用户拿到旧代码。
 - 同时下发 CSP / nosniff / no-referrer / X-Frame-Options / noindex，另有 `robots.txt`。
 
-### 其它
+### 界面与设计系统（`public/style.css`）
 
-- 所有可调参数都从 env 读 + 有默认值 + 有单测钉住（见 [`config.md`](config.md)）。
+- **单文件设计系统**：`public/style.css` 里先定义 token（颜色 / 圆角 / 阴影 / 字体），再定义组件；
+  各页的内联 `<style>` 只保留该页独有的东西（打印页的毫米排版、管理页的分区）。原来的 `app.css` 已并入。
+- **视觉取向**：中性纸底 + 白卡片 + 1px 边线，不用渐变和大投影；只有一个强调色（主操作实心蓝），
+  其余靠边框 / 底纹分层；文字只分 20 / 15 / 13 / 12px 四档。
+- **跟随系统深浅色**：`:root` 一套浅色、`prefers-color-scheme: dark` 一套深色，全部走 token；
+  打印页写死 `data-theme="light"`（纸白，不能跟着系统变黑）。勾选框自绘（原生框在深色下是白块）。
+- **表单约定**：标签在上、控件满宽 48px 高、字号 ≥16px（iOS 聚焦不放大）、说明在控件下；
+  选项组用 chip 网格，选中态是淡底 + 强调边框（不再用渐变实心块）；车牌格子等宽、聚焦格有光标。
+- **可访问性**：`:focus-visible` 统一 2px 描边（不写 `outline: none`）、`.sr-only`、动态消息都是 live region。
 - 高德逆地理编码可选：填了 `AMAP_KEY` 就把经纬度换成中文地址。

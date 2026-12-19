@@ -247,13 +247,13 @@ function updatePlateHint() {
   const plate = getCarPlate();
   if (filled === 0) {
     hint.textContent = '请点击格子输入车牌号';
-    hint.style.color = '#999';
+    hint.className = 'hint';
   } else if (filled < total) {
     hint.textContent = '已填写 ' + filled + '/' + total + ' 位';
-    hint.style.color = '#667eea';
+    hint.className = 'hint is-accent';
   } else {
-    hint.textContent = '✅ 车牌：' + plate;
-    hint.style.color = '#28a745';
+    hint.textContent = '车牌：' + plate;
+    hint.className = 'hint is-ok';
   }
 }
 
@@ -369,12 +369,13 @@ function getLocation() {
     pos => {
       document.getElementById("userLat").value = pos.coords.latitude;
       document.getElementById("userLon").value = pos.coords.longitude;
-      document.getElementById("locHint").textContent = "位置已获取 ✓";
-      document.getElementById("locHint").style.color = "#52c41a";
+      document.getElementById("locHint").textContent = "位置已获取";
+      document.getElementById("locHint").className = "hint is-ok";
+      document.getElementById("getLocBtn").classList.add("success");
     },
     () => {
       document.getElementById("locHint").textContent = "无法获取位置，请重试";
-      document.getElementById("locHint").style.color = "#ff4d4f";
+      document.getElementById("locHint").className = "hint is-err";
     }
   );
 }

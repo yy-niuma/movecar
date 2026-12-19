@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>扫码挪车</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="app.css">
 </head>
 <body>
 <div class="card">
@@ -13,75 +12,70 @@
   <div class="loading-overlay" id="loadingOverlay">
     <div class="spinner"></div>
     <div class="loading-text" id="loadingText">发送中...</div>
-    <button class="retry-btn" id="retryBtn" onclick="doSubmit()">🔄 重试</button>
+    <button class="retry-btn" id="retryBtn" onclick="doSubmit()">重试</button>
   </div>
 
   <!-- 地区限制提示 -->
   <div class="region-block" id="regionBlock">
-    <div class="icon">🚫</div>
+    <div class="state-icon">🚫</div>
     <h2>仅对中国大陆用户开放</h2>
     <p>抱歉，本服务仅对中国大陆用户开放。<br>请在大陆地区访问使用。</p>
   </div>
 
   <!-- 表单视图 -->
   <div id="formView">
-    <div class="hero">
-      <div class="hero-icon">🚗</div>
+    <header class="page-head">
       <h1>车主，这里有人需要挪车</h1>
-      <p class="subtitle">扫码一键通知，无需拨打电话</p>
-    </div>
-    <form id="notifyForm">
-      <label>请选择情况</label>
-      <div class="scenarios" id="scenarios">
-        <button type="button" class="scenario-btn active" data-val="小区">🏠 小区</button>
-        <button type="button" class="scenario-btn" data-val="商场">🛒 商场</button>
-        <button type="button" class="scenario-btn" data-val="路边">🅿️ 路边</button>
-        <button type="button" class="scenario-btn" data-val="停车场出口">🏎️ 出口</button>
-        <button type="button" class="scenario-btn" data-val="地下车库">🏗️ 车库</button>
-        <button type="button" class="scenario-btn" data-val="医院/学校">🏥 医院</button>
-        <button type="button" class="scenario-btn" data-val="景区">🏖️ 景区</button>
-        <button type="button" class="scenario-btn" data-val="加油站">⛽ 加油</button>
-        <button type="button" class="scenario-btn" data-val="其他">📍 其他</button>
-      </div>
-      <input type="hidden" id="scenario" value="小区">
+      <p class="sub">扫码一键通知，无需拨打电话</p>
+    </header>
 
-      <!-- 紧急程度选择 -->
-      <div class="form-group">
-        <label>通知紧急程度</label>
+    <form id="notifyForm" novalidate>
+      <div class="field">
+        <span class="label">请选择情况</span>
+        <div class="chips" id="scenarios">
+          <button type="button" class="scenario-btn active" data-val="小区">小区</button>
+          <button type="button" class="scenario-btn" data-val="商场">商场</button>
+          <button type="button" class="scenario-btn" data-val="路边">路边</button>
+          <button type="button" class="scenario-btn" data-val="停车场出口">出口</button>
+          <button type="button" class="scenario-btn" data-val="地下车库">车库</button>
+          <button type="button" class="scenario-btn" data-val="医院/学校">医院/学校</button>
+          <button type="button" class="scenario-btn" data-val="景区">景区</button>
+          <button type="button" class="scenario-btn" data-val="加油站">加油站</button>
+          <button type="button" class="scenario-btn" data-val="其他">其他</button>
+        </div>
+        <input type="hidden" id="scenario" value="小区">
+      </div>
+
+      <div class="field">
+        <span class="label">紧急程度</span>
         <div class="urgency-group" id="urgencyGroup">
-          <button type="button" class="urgency-btn" data-val="critical" title="堵住出口等紧急情况">🔴 紧急</button>
-          <button type="button" class="urgency-btn active-high" data-val="high" title="影响他人停车">🟡 重要</button>
-          <button type="button" class="urgency-btn" data-val="warning" title="轻微挡道">🟢 警告</button>
+          <button type="button" class="urgency-btn" data-val="critical" title="堵住出口等紧急情况">紧急</button>
+          <button type="button" class="urgency-btn active-high" data-val="high" title="影响他人停车">重要</button>
+          <button type="button" class="urgency-btn" data-val="warning" title="轻微挡道">轻微</button>
         </div>
         <input type="hidden" id="urgency" value="high">
       </div>
 
-      <!-- 位置输入 -->
-      <div class="form-group" id="locationGroup">
-        <label>您的位置（必填，用于告知车主）</label>
-        <button type="button" class="location-btn" id="getLocBtn">📍 获取当前位置</button>
+      <div class="field" id="locationGroup">
+        <span class="label">您的位置 <span class="optional">必填 · 会告诉车主</span></span>
+        <button type="button" class="location-btn" id="getLocBtn">获取当前位置</button>
         <p class="hint" id="locHint" aria-live="polite">获取位置后才能提交</p>
         <input type="hidden" id="userLat" value="">
         <input type="hidden" id="userLon" value="">
       </div>
 
-      <!-- 车牌号 - 新键盘组件 -->
-      <div class="form-group" id="carPlateGroup">
-        <span class="plate-label" style="display:block;font-size:14px;color:#444;font-weight:600;margin-bottom:8px;">车牌号（必填）</span>
+      <div class="field" id="carPlateGroup">
+        <div class="label-row">
+          <span class="label">车牌号 <span class="optional">必填</span></span>
+          <label class="check check--inline">
+            <input type="checkbox" id="evToggle"> 新能源（8 位）
+          </label>
+        </div>
 
         <div class="plate-keyboard-wrapper" id="plateWrapper">
-          <!-- 新能源切换 -->
-          <div class="ev-toggle-row">
-            <label>
-              <input type="checkbox" id="evToggle"> ☑️ 新能源车牌
-            </label>
-          </div>
-
-          <!-- 车牌格子行 -->
           <div class="plate-grid" id="plateGrid" role="group" aria-label="车牌号，点击格子输入">
             <div class="plate-char-cell province-cell empty active" data-index="0" id="cell0">省</div>
             <div class="plate-char-cell letter-cell empty" data-index="1" id="cell1">字</div>
-            <span class="plate-dot-sep">·</span>
             <div class="plate-char-cell empty" data-index="2" id="cell2"></div>
             <div class="plate-char-cell empty" data-index="3" id="cell3"></div>
             <div class="plate-char-cell empty" data-index="4" id="cell4"></div>
@@ -90,7 +84,6 @@
             <div class="plate-char-cell ev-cell empty" data-index="7" id="cell7" style="display:none;"></div>
           </div>
 
-          <!-- 虚拟键盘（固定在底部） -->
           <div class="virt-keyboard" id="virtKeyboard" role="group" aria-label="车牌虚拟键盘">
             <div class="kb-tabs">
               <button type="button" class="kb-tab active" id="kbTabProvince">省份</button>
@@ -98,34 +91,30 @@
               <button type="button" class="kb-tab" id="kbTabDigit">数字</button>
             </div>
 
-            <!-- 省份键盘 -->
             <div class="kb-row" id="kbRowP0"></div>
             <div class="kb-row" id="kbRowP1"></div>
             <div class="kb-row" id="kbRowP2"></div>
 
-            <!-- 字母键盘 -->
             <div class="kb-row" id="kbRowL0" style="display:none;"></div>
             <div class="kb-row" id="kbRowL1" style="display:none;"></div>
             <div class="kb-row" id="kbRowL2" style="display:none;"></div>
 
-            <!-- 数字键盘 -->
             <div class="kb-row" id="kbRowD0" style="display:none;"></div>
             <div class="kb-row" id="kbRowD1" style="display:none;"></div>
 
-            <!-- 功能键 -->
             <div class="kb-row">
               <button type="button" class="kb-key special" id="kbHide">收起</button>
-              <button type="button" class="kb-key delete-key" id="kbDelete">⌫ 删除</button>
+              <button type="button" class="kb-key delete-key" id="kbDelete">删除</button>
               <button type="button" class="kb-key confirm-key" id="kbConfirm">完成</button>
             </div>
           </div>
         </div>
 
-        <p class="hint" id="plateHint" aria-live="polite" style="margin-top:6px;">请点击格子输入车牌号</p>
+        <p class="hint" id="plateHint" aria-live="polite">请点击格子输入车牌号</p>
       </div>
 
-      <div class="form-group">
-        <label>情况说明（必选）</label>
+      <div class="field">
+        <span class="label">情况说明 <span class="optional">必选</span></span>
         <div class="msg-btns" id="msgBtns">
           <button type="button" class="msg-btn" data-msg="堵住出口了，麻烦挪车">堵住出口了，麻烦挪车</button>
           <button type="button" class="msg-btn" data-msg="占用我的车位了">占用我的车位了</button>
@@ -133,67 +122,69 @@
           <button type="button" class="msg-btn" data-msg="临时挡道，请配合">临时挡道，请配合</button>
         </div>
       </div>
-      <button type="submit" class="submit-btn" id="submitBtn">🔔 通知车主挪车</button>
+
+      <button type="submit" class="btn btn-primary" id="submitBtn">通知车主挪车</button>
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
       <!-- 车主开了夜间免打扰时（服务端回 muted: true）才显示：一键越过，立即推送 -->
-      <button type="button" class="submit-btn" id="muteBypassBtn" style="display:none;margin-top:12px;" onclick="bypassMute()">🌙 仍然立即通知（越过免打扰）</button>
+      <button type="button" class="btn btn-ghost" id="muteBypassBtn" style="display:none;margin-top:10px;" onclick="bypassMute()">仍然立即通知（越过免打扰）</button>
     </form>
   </div>
 
   <!-- 结果视图（已推送） -->
-  <div class="success-view" id="successView">
-    <div class="icon">✅</div>
-    <h2>已通知车主</h2>
-    <p>车主已收到推送通知<br>请稍候片刻，挪车事宜将尽快处理</p>
+  <div class="success-view" id="successView" style="display:none;">
+    <div class="state-icon ok">✓</div>
+    <h2 class="state-title">已通知车主</h2>
+    <p class="state-desc">车主已收到推送通知，请稍候片刻</p>
     <p class="cooldown-tip" id="cooldownTip" style="display:none;"></p>
-    <button type="button" class="back-btn" id="backToFormBtn" style="margin-top:16px;display:none;">返回</button>
+    <button type="button" class="btn btn-ghost" id="backToFormBtn" style="margin-top:16px;display:none;">返回</button>
   </div>
 
   <!-- 等待确认视图（无位置延迟 30 秒） -->
-  <div class="waiting-view" id="waitingView">
-    <div class="icon" id="waitingIcon">⏳</div>
-    <h2 id="waitingTitle">等待发送...</h2>
-    <p id="waitingDesc">为防止恶意骚扰，需等待 30 秒后才能发送通知</p>
-    <div class="countdown-wrapper" id="countdownWrapper">
+  <div class="waiting-view" id="waitingView" style="display:none;">
+    <div class="state-icon" id="waitingIcon">⏳</div>
+    <h2 class="state-title" id="waitingTitle">等待发送</h2>
+    <p class="state-desc" id="waitingDesc">为防止恶意骚扰，需等待 30 秒后才能发送通知</p>
+    <div class="countdown" id="countdownWrapper">
       <div class="countdown-ring" id="countdownRing">
-        <svg width="120" height="120" viewBox="0 0 120 120">
-          <circle class="countdown-ring-bg" cx="60" cy="60" r="52"/>
-          <circle class="countdown-ring-progress" id="countdownProgress" cx="60" cy="60" r="52"
-            stroke-dasharray="326.73" stroke-dashoffset="0"/>
+        <svg width="116" height="116" viewBox="0 0 116 116" aria-hidden="true">
+          <circle class="countdown-ring-bg" cx="58" cy="58" r="50"/>
+          <circle class="countdown-ring-progress" id="countdownProgress" cx="58" cy="58" r="50"
+            stroke-dasharray="314.16" stroke-dashoffset="0"/>
         </svg>
         <div class="countdown-ring-text" id="countdownTimer">30</div>
       </div>
       <div class="countdown-label">秒后可发送</div>
     </div>
-    <p id="waitingTip" style="color:#999;font-size:13px;margin-top:8px;"></p>
-    <button type="button" class="submit-btn" id="sendAfterCountdownBtn" style="display:none;margin-top:16px;" onclick="doSendAfterCountdown()">🔔 立即通知车主</button>
-    <button type="button" class="back-btn" style="margin-top:12px;" onclick="backToForm()">返回修改</button>
+    <p class="hint" id="waitingTip" style="margin-top:8px;"></p>
+    <button type="button" class="btn btn-primary" id="sendAfterCountdownBtn" style="display:none;margin-top:14px;" onclick="doSendAfterCountdown()">立即通知车主</button>
+    <button type="button" class="btn btn-ghost" style="margin-top:10px;" onclick="backToForm()">返回修改</button>
   </div>
 
   <!-- 车主已拒绝视图（可以再提醒一次） -->
   <div class="waiting-view" id="rejectedView" style="display:none;">
-    <div class="icon">😔</div>
-    <h2 id="rejectedTitle">车主暂时无法挪车</h2>
-    <p id="rejectedDesc">车主回复暂时不便。若确实被挡住出不来，可以再提醒一次。</p>
-    <button type="button" class="submit-btn" id="nudgeBtn" style="margin-top:16px;" onclick="doNudge()">🔔 再提醒车主一次</button>
-    <p id="nudgeTip" style="color:#999;font-size:13px;margin-top:8px;"></p>
-    <button type="button" class="back-btn" style="margin-top:12px;" onclick="backToForm()">返回</button>
+    <div class="state-icon" id="rejectedIcon">😔</div>
+    <h2 class="state-title" id="rejectedTitle">车主暂时无法挪车</h2>
+    <p class="state-desc" id="rejectedDesc">车主回复暂时不便。若确实被挡住出不来，可以再提醒一次。</p>
+    <button type="button" class="btn btn-primary" id="nudgeBtn" style="margin-top:14px;" onclick="doNudge()">再提醒车主一次</button>
+    <p class="hint" id="nudgeTip" style="margin-top:8px;"></p>
+    <button type="button" class="btn btn-ghost" style="margin-top:10px;" onclick="backToForm()">返回</button>
   </div>
 
   <!-- 车主已确认视图 -->
   <div class="success-view" id="confirmedView" style="display:none;">
-    <div class="icon">✅</div>
-    <h2>车主已确认！</h2>
-    <p>车主会尽快挪车，请稍候</p>
+    <div class="state-icon ok">✓</div>
+    <h2 class="state-title">车主已确认</h2>
+    <p class="state-desc">车主会尽快挪车，请稍候</p>
     <div class="owner-location" id="ownerLocationBox" style="display:none;">
-      📍 车主位置：<a id="ownerMapLink" href="#" target="_blank">在地图上查看</a>
+      车主位置：<a id="ownerMapLink" href="#" target="_blank">在地图上查看</a>
     </div>
-    <button type="button" class="back-btn" style="margin-top:20px;" onclick="closeWindow()">返回</button>
+    <button type="button" class="btn btn-ghost" style="margin-top:16px;" onclick="closeWindow()">返回</button>
   </div>
 </div>
 
+<p class="foot-link"><a href="privacy.html">隐私说明：我们存了什么、存多久</a></p>
+
 <script src="common.js"></script>
 <script src="app.js"></script>
-<p style="text-align:center;font-size:12px;padding:14px 0 26px"><a href="privacy.html" style="color:#999;text-decoration:none">隐私说明：我们存了什么、存多久</a></p>
 </body>
 </html>

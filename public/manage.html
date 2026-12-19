@@ -5,89 +5,77 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>车主管理 - 扫码挪车</title>
 <link rel="stylesheet" href="style.css">
-<style>
-  .card { text-align: left; padding: 32px 28px; max-width: 560px; }
-  h1 { font-size: 22px; margin-bottom: 6px; }
-  .subtitle { margin-bottom: 18px; }
-  .field { margin-bottom: 14px; }
-  .field label { display: block; font-size: 13px; color: #555; margin-bottom: 6px; font-weight: 600; }
-  .hint { font-size: 12px; color: #999; margin-top: 6px; line-height: 1.6; }
-  textarea { width: 100%; padding: 12px 14px; border: 2px solid #e8e8e8; border-radius: 12px;
-    font-size: 15px; font-family: inherit; min-height: 88px; }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
-  .danger { background: #fff5f5; border: 1px solid #ffd6d6; border-radius: 14px; padding: 16px; margin-top: 26px; }
-  .danger h2 { font-size: 15px; color: #b42318; margin-bottom: 8px; }
-  .danger p { font-size: 12px; color: #8a1c12; line-height: 1.7; margin-bottom: 10px; }
-  .btn-danger { background: #b42318; color: #fff; border: none; padding: 10px 16px; border-radius: 10px;
-    font-size: 13px; font-weight: 700; cursor: pointer; }
-  .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
-  .links a { color: #4f46e5; font-size: 13px; margin-right: 12px; }
-  .mono { font-family: 'Courier New', monospace; background: #f4f4f8; padding: 2px 6px; border-radius: 4px; }
-</style>
 </head>
 <body>
-<div class="card">
-  <h1>车主自助管理</h1>
-  <p class="subtitle">用注册时拿到的 Token 管理你的挪车牌 / 推送方式</p>
+<div class="card is-wide">
+  <header class="page-head">
+    <h1>车主自助管理</h1>
+    <p class="sub">用注册时拿到的 Token 管理你的挪车牌 / 推送方式</p>
+  </header>
 
   <div class="field">
     <label for="token">Token</label>
-    <input type="text" id="token" placeholder="粘贴你的 Token（注册成功时给的 16 位）" autocomplete="off">
+    <input type="text" id="token" placeholder="粘贴你的 Token（注册成功时给的 16 位）" autocomplete="off" spellcheck="false">
     <p class="hint">Token 就是凭据，别发给别人 —— 拿到它的人可以改你的配置，也可以删掉你的数据。</p>
   </div>
-  <div class="row">
-    <button class="gen-btn" id="loadBtn" type="button" onclick="loadOwner()">读取我的配置</button>
-  </div>
+  <button class="btn btn-primary" id="loadBtn" type="button" onclick="loadOwner()">读取我的配置</button>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
-  <div id="editBox" style="display:none;margin-top:22px;">
+  <div id="editBox" style="display:none;margin-top:24px;">
+    <hr class="rule">
     <div class="field">
       <label for="name">您的称呼</label>
       <input type="text" id="name" maxlength="24">
     </div>
+
     <div class="field">
       <label for="bark_key">Bark Key（iOS 推送）</label>
-      <input type="text" id="bark_key" autocomplete="off">
+      <input type="text" id="bark_key" autocomplete="off" spellcheck="false">
       <p class="hint">留空就是不用 Bark；Bark 和 Webhook 至少要留一个。</p>
     </div>
+
     <div class="field">
       <label for="webhook_url">Webhook 地址（可选 · 安卓也能收）</label>
-      <input type="text" id="webhook_url" autocomplete="off">
+      <input type="url" id="webhook_url" autocomplete="off" spellcheck="false">
     </div>
+
     <div class="field">
       <label for="plates">车牌号（一行一个，最多 5 个）</label>
-      <textarea id="plates" spellcheck="false"></textarea>
+      <textarea id="plates" spellcheck="false" rows="3"></textarea>
       <p class="hint">支持内地蓝/绿牌、港澳入出内地（粤Z1234港 / 粤Z1234澳）、香港本地牌（AB1234）、澳门本地牌（MA1234）。</p>
     </div>
+
     <div class="field">
-      <label class="hint" style="display:flex;gap:8px;align-items:center;font-weight:600;">
-        <input type="checkbox" id="mute_enabled" style="width:auto;"> 开启夜间免打扰（静音时段）
+      <label class="check" for="mute_enabled">
+        <input type="checkbox" id="mute_enabled"> 开启夜间免打扰（静音时段）
       </label>
-      <div class="row" style="margin-top:8px;align-items:center;">
-        <label for="mute_start" class="hint">开始时间</label>
-        <input type="time" id="mute_start" step="60">
-        <label for="mute_end" class="hint">结束时间</label>
-        <input type="time" id="mute_end" step="60">
+      <div class="field-row" id="muteTimes" style="margin-top:6px;">
+        <div class="field">
+          <label for="mute_start">开始时间</label>
+          <input type="time" id="mute_start" step="60">
+        </div>
+        <div class="field">
+          <label for="mute_end">结束时间</label>
+          <input type="time" id="mute_end" step="60">
+        </div>
       </div>
       <p class="hint">时段内默认不推送；扫码页会告知对方「车主已开启免打扰」，并给一个「仍然立即通知」按钮可紧急穿透（穿透的推送标题带 🌙 标记）。按北京时间（UTC+8）计算，支持跨零点，例如 23:00 → 07:00。</p>
     </div>
-    <div class="links" id="links"></div>
-    <div class="row">
-      <button class="gen-btn" id="saveBtn" type="button" onclick="saveOwner()">保存修改</button>
-    </div>
 
-    <div class="danger">
+    <div class="links" id="links"></div>
+
+    <button class="btn btn-primary" id="saveBtn" type="button" onclick="saveOwner()">保存修改</button>
+
+    <div class="danger-zone">
       <h2>删除我的数据</h2>
       <p>
         会立即删除：车主记录、Bark 索引、二维码（扫码直接失效）、通知历史，以及历史里还找得到的通知记录与确认链接。
         更早的通知记录会按 TTL 自然过期（最多 7 天）。<strong>删除后不可恢复</strong>，要恢复只能重新注册。
       </p>
-      <label class="hint" style="display:flex;gap:8px;align-items:center;">
-        <input type="checkbox" id="deleteAck" style="width:auto;"> 我确认要删除这个 Token 的全部数据
+      <label class="check">
+        <input type="checkbox" id="deleteAck"> 我确认要删除这个 Token 的全部数据
       </label>
-      <div class="row">
-        <button class="btn-danger" id="deleteBtn" type="button" disabled onclick="deleteOwner()">删除我的数据</button>
-      </div>
+      <button class="btn btn-danger" id="deleteBtn" type="button" disabled onclick="deleteOwner()" style="margin-top:8px;">删除我的数据</button>
     </div>
   </div>
 </div>
@@ -103,6 +91,15 @@ document.getElementById('deleteAck').addEventListener('change', (e) => {
   document.getElementById('deleteBtn').disabled = !e.target.checked;
 });
 
+/** 没勾「开启夜间免打扰」时把两个时间框置灰（不然看着像已经生效了） */
+function syncMuteInputs() {
+  const on = document.getElementById('mute_enabled').checked;
+  const row = document.getElementById('muteTimes');
+  for (const el of row.querySelectorAll('input')) el.disabled = !on;
+  row.classList.toggle('is-off', !on);
+}
+document.getElementById('mute_enabled').addEventListener('change', syncMuteInputs);
+
 function token() { return document.getElementById('token').value.trim(); }
 
 function fillForm(data) {
@@ -114,6 +111,7 @@ function fillForm(data) {
   document.getElementById('mute_enabled').checked = Boolean(mute.enabled);
   document.getElementById('mute_start').value = mute.start || '23:00';
   document.getElementById('mute_end').value = mute.end || '07:00';
+  syncMuteInputs();
   const links = document.getElementById('links');
   links.innerHTML = '';
   if (data.scan_id) {
