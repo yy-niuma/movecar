@@ -37,10 +37,6 @@ function shifted(nowMs, offsetHours) {
   return new Date(nowMs + offsetHours * 3600 * 1000).toISOString();
 }
 
-export function dayKey(nowMs, offsetHours = 8) {
-  return shifted(nowMs, offsetHours).slice(0, 10);
-}
-
 export function hourKey(nowMs, offsetHours = 8) {
   return shifted(nowMs, offsetHours).slice(0, 13);
 }

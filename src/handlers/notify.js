@@ -222,7 +222,7 @@ export async function handleNotify(ctx) {
   const pendingId = typeof body?.pending_id === 'string' ? body.pending_id.trim() : '';
   if (pendingId) return releaseDelayed(ctx, pendingId, body);
 
-  const validated = validateNotify(body, cfg);
+  const validated = validateNotify(body);
   if (!validated.ok) return json({ detail: validated.error }, 400, ctx);
   const data = validated.value;
 

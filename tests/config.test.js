@@ -39,6 +39,23 @@ describe('config：所有可调参数都要能被 env 覆盖', () => {
     expect(cfg.notifTtlSeconds).toBe(DEFAULTS.NOTIF_TTL_SECONDS);
   });
 
+  it('数字参数有上限，越界回落默认值（防手滑写成 999999 把 KV 写额度打爆）', () => {
+    const cfg = readConfig({
+      MAX_PER_DAY: '999999',
+      OUTBOUND_TIMEOUT_MS: '999999',
+      TIMEZONE_OFFSET_HOURS: '99',
+      NOTIF_TTL_SECONDS: '99999999999',
+    });
+    expect(cfg.maxPerDay).toBe(DEFAULTS.MAX_PER_DAY);
+    expect(cfg.outboundTimeoutMs).toBe(DEFAULTS.OUTBOUND_TIMEOUT_MS);
+    expect(cfg.timezoneOffsetHours).toBe(DEFAULTS.TIMEZONE_OFFSET_HOURS);
+    expect(cfg.notifTtlSeconds).toBe(DEFAULTS.NOTIF_TTL_SECONDS);
+    // 边界内的值照常生效（别把上限设得比默认值还紧）
+    expect(readConfig({ MAX_PER_DAY: '500' }).maxPerDay).toBe(500);
+    expect(readConfig({ TIMEZONE_OFFSET_HOURS: '-5' }).timezoneOffsetHours).toBe(-5);
+    expect(readConfig({ TIMEZONE_OFFSET_HOURS: '14' }).timezoneOffsetHours).toBe(14);
+  });
+
   it('地域白名单与 GEO_GATE 开关可配', () => {
     const cfg = readConfig({ ALLOWED_COUNTRIES: 'cn,us', GEO_GATE: 'off' });
     expect(cfg.allowedCountries).toEqual(['CN', 'US']);

@@ -31,6 +31,9 @@ export function json(data, status, { request, cfg } = {}) {
     'Cache-Control': 'no-store',
     // 浏览器不许猜类型（_headers 只作用于静态资源，API 响应得自己带）
     'X-Content-Type-Options': 'nosniff',
+    // 同理：_headers 的 Referrer-Policy 也只作用于静态资源。车主自助管理页的地址带
+    // ?token=…，万一被外部页面引用/点击，别让 token 顺着 Referer 出去。
+    'Referrer-Policy': 'no-referrer',
     ...(request && cfg ? corsHeaders(request, cfg) : {}),
   };
   // 429 带 Retry-After：客户端与中间层不用去猜多久后能重试

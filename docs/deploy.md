@@ -39,7 +39,7 @@ npx wrangler secret put CONFIRM_BASE_URL # 可选：留空则用请求自身 ori
 npx wrangler secret put ALLOWED_ORIGINS  # 可选：跨域白名单，逗号分隔
 ```
 
-各变量含义见 README 的「环境变量」表。
+各变量含义见 [`config.md`](config.md)。
 
 ## 3. 部署
 
@@ -47,7 +47,7 @@ npx wrangler secret put ALLOWED_ORIGINS  # 可选：跨域白名单，逗号分�
 npx --yes wrangler@4 deploy
 ```
 
-输出会列出 `env.SCAN_KV` 绑定的 KV id、vars 列表、上传的静态文件数（9 个）。
+输出会列出 `env.SCAN_KV` 绑定的 KV id、vars 列表、上传的静态文件数（`wrangler deploy --dry-run` 实测 16 个）。
 静态资源与 API 在同一个 Worker 上，**不需要**再用 Pages，也不用改前端域名。
 
 自定义域名（可选）：Workers → 你的 worker → Settings → Domains & Routes → Add Custom Domain。
@@ -57,7 +57,7 @@ npx --yes wrangler@4 deploy
 ```bash
 # 1) 探活（不受地域门禁影响）
 curl -s https://<域名>/api/health
-# {"ok":true,"version":"1.0.0","time":"..."}
+# {"ok":true,"version":"1.4.1","time":"..."}
 
 # 2) 静态资源
 curl -sI https://<域名>/ | head -1          # 200
@@ -80,12 +80,14 @@ curl -s -X POST https://<域名>/api/notify \
 # -> {"success":true,"pending_id":"...","message":"推送成功"}，手机上应收到 Bark
 ```
 
-⚠️ 第 3-5 步在**境外 IP** 上会被地域门禁挡掉（403）。要在境外做验证：
+⚠️ 第 3-5 步在**境外 IP** 上会被地域门禁挡掉（403）。注意门禁只覆盖 `/api/*`：
+境外请求 `curl -sI https://<域名>/` 仍会拿到 200（静态资源由 Assets 直接返回，不过 Worker）。要在境外做验证：
 把出口国家加进 `ALLOWED_COUNTRIES`，或临时 `GEO_GATE=off`（**用完改回来**）。
 
 ## 5. 本地全链路自测（不发外网）
 
-`npm test` 用内存 KV + 假 fetch 覆盖 81 条用例；想跑真 workerd 的端到端：
+`npm test` 用内存 KV + 假 fetch 覆盖 208 条用例；端到端冒烟是 `node scripts/e2e-smoke.mjs`
+（16 项，真起 workerd，CI 的 `check` / `e2e` 两个 job 跑的就是这些）。本地手工复现最省事的写法：
 
 ```bash
 # 起一个假 Bark 服务

@@ -289,7 +289,10 @@ if (!scanId && !token) {
 } else {
   // v2：/api/scan 只回答「码有效吗 + 车主称呼」，不再把 owner token 交给扫码者。
   // 发通知时直接提交 scan_id；旧二维码里的 token 写法继续兼容。
-  const lookupEndpoint = scanId ? '/api/scan/' + scanId : '/api/qr/' + token;
+  // scanId / token 来自 URL，拼进路径前必须转义（原来裸拼，`../` 会被浏览器归一化到别的路径）。
+  const lookupEndpoint = scanId
+    ? '/api/scan/' + encodeURIComponent(scanId)
+    : '/api/qr/' + encodeURIComponent(token);
   fetch(API_BASE + lookupEndpoint).then(r => r.json()).then(data => {
     if (scanId && data && data.valid === false) {
       document.getElementById('msg').textContent = '二维码已失效，请联系车主。';

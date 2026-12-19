@@ -63,15 +63,25 @@ const urlParams = new URLSearchParams(window.location.search);
 const autoScanId = urlParams.get('scan_id');
 const autoToken = urlParams.get('token');
 
+// ⚠️ 只用 textContent 写：这个值直接来自 URL（?scan_id= / ?token=），
+// 以前用 innerHTML 拼接 = 把 URL 参数当 HTML 执行（反射型 DOM XSS，
+// `?scan_id="><img src=x onerror=...>` 真能在浏览器里跑）。
+function showToken(label, value) {
+  const box = document.getElementById('tokenDisplay');
+  const code = document.createElement('code');
+  code.textContent = value;
+  box.textContent = label;
+  box.appendChild(code);
+  box.style.display = 'block';
+}
+
 if (autoScanId) {
   document.getElementById('tokenInput').value = autoScanId;
-  document.getElementById('tokenDisplay').style.display = 'block';
-  document.getElementById('tokenDisplay').innerHTML = 'Scan ID：<code>' + autoScanId + '</code>';
+  showToken('Scan ID：', autoScanId);
   setTimeout(() => document.getElementById('genBtn').click(), 300);
 } else if (autoToken) {
   document.getElementById('tokenInput').value = autoToken;
-  document.getElementById('tokenDisplay').style.display = 'block';
-  document.getElementById('tokenDisplay').innerHTML = 'Token（兼容）：<code>' + autoToken + '</code>';
+  showToken('Token（兼容）：', autoToken);
   setTimeout(() => document.getElementById('genBtn').click(), 300);
 }
 
@@ -110,7 +120,11 @@ document.getElementById('genBtn').addEventListener('click', async () => {
 
     currentScanId = scanId;
     currentToken = input;
-    const qrParam = scanId ? `scan_id=${scanId}` : `token=${input}`;
+    // 两个值都来自输入框 / URL，拼进 URL 必须转义（原来裸拼，`&` `#` 会把
+    // 二维码内容截断成别的参数）
+    const qrParam = scanId
+      ? 'scan_id=' + encodeURIComponent(scanId)
+      : 'token=' + encodeURIComponent(input);
     const notifyUrl = `${location.origin}/index.html?${qrParam}`;
     currentUrl = notifyUrl;
 

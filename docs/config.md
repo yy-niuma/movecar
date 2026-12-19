@@ -3,6 +3,9 @@
 全部从 `env` 读，都有默认值，并且有单测钉住（`tests/config.test.js`）——
 不会出现「文档写能配、代码根本不读」。
 
+数字参数同时有**下限和上限**（`src/lib/config.js` 的 `LIMITS`）：越界一律回落默认值，
+不让 `MAX_PER_DAY=999999` 这种手滑静默生效（免费 KV 写额度是 1000/天）。
+
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `MAX_PER_DAY` | `20` | 每位车主每天最多被通知几次 |
@@ -22,7 +25,7 @@
 | `ALLOWED_ORIGINS` | 空 | 跨域白名单，逗号分隔；留空 = 只允许同源 |
 | `ALLOWED_COUNTRIES` | `CN,HK,MO` | 地域门禁白名单（看 `CF-IPCountry`；不含台湾）|
 | `GEO_GATE` | `on` | 置 `off` 关闭地域门禁（本地调试用）|
-| `APP_VERSION` | `1.4.0` | `/api/health` 回报的版本号（一般不用手配）|
+| `APP_VERSION` | `1.4.1` | `/api/health` 回报的版本号（一般不用手配）|
 
 绑定（不是环境变量，在 `wrangler.jsonc` 里）：
 

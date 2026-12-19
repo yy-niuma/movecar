@@ -44,8 +44,6 @@ export const HK_PLATE_RE = /^[A-Z]{2}[0-9]{1,4}$/;
 // 澳门本地车牌：M + 字母 + 4 位数字（如 MA1234）
 export const MO_PLATE_RE = /^M[A-Z][0-9]{4}$/;
 export const PLATE_RES = [MAINLAND_PLATE_RE, CROSS_BORDER_PLATE_RE, HK_PLATE_RE, MO_PLATE_RE];
-/** 兼容旧引用（内地车牌正则）。 */
-export const PLATE_RE = MAINLAND_PLATE_RE;
 
 /** 是否合法车牌：内地 / 港澳入出内地（粤Z…港/澳）/ 香港本地 / 澳门本地。 */
 export function isValidPlate(plate) {
@@ -168,7 +166,7 @@ export function validateOwnerUpdate(owner, body, cfg) {
   return validateRegister(merged, cfg);
 }
 
-export function validateNotify(body, cfg) {
+export function validateNotify(body) {
   const scenario = sanitizeText(body?.scenario, 20);
   if (!VALID_SCENARIOS.has(scenario)) {
     return { ok: false, error: '无效场景，请从预设选项中选择' };
@@ -200,7 +198,6 @@ export function validateNotify(body, cfg) {
       hasLocation: latOk && lonOk,
       user_lat: latOk && lonOk ? lat : 0,
       user_lon: latOk && lonOk ? lon : 0,
-      maxPlates: cfg.maxPlates,
     },
   };
 }

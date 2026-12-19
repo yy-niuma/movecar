@@ -78,6 +78,11 @@ README 只留摘要，全部功能的完整说明在这里。看 API 看 [`api.m
 fail-closed（拿不到 `CF-IPCountry` 也不放行），默认 `CN,HK,MO`（配合港车北上 / 澳车北上，不含台湾）；
 本地调试用 `GEO_GATE=off`。`/api/health` 不受门禁影响。
 
+⚠️ **作用范围只有 `/api/*`**：`wrangler.jsonc` 没有 `assets.run_worker_first`，所以静态资源的请求
+由 Assets 直接返回、根本不经过 Worker ⇒ 境外访客能打开首页 / 注册页 / 确认页，但任何 API 调用都是
+403「仅限中国地区访问」。要连静态页一并锁掉，得加 `assets.run_worker_first: true`（代价：静态也过 Worker）
+或上 Cloudflare WAF 规则。—— 这条是实测出来的（不带 `CF-IPCountry` 请求 `/` 得 200、`/api/scan/x` 得 403）。
+
 ### 车牌支持
 
 内地蓝/绿牌、港澳入出内地（`粤Z1234港` / `粤Z1234澳`）、香港本地牌（`AB1234`）、澳门本地牌（`MA1234`）。

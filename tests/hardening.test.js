@@ -97,6 +97,12 @@ describe('响应头', () => {
     expect(r.headers.get('Cache-Control')).toBe('no-store');
   });
 
+  it('API 响应也带 Referrer-Policy: no-referrer（管理页 URL 带 token）', async () => {
+    const h = makeHarness();
+    const r = await h.call('GET', '/api/health');
+    expect(r.headers.get('Referrer-Policy')).toBe('no-referrer');
+  });
+
   it('429 带 Retry-After，和 JSON 里的 retry_after 一致', async () => {
     const h = makeHarness();
     const { scanId } = await registerOwner(h);

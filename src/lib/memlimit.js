@@ -14,9 +14,12 @@ const MAX_BUCKETS = 10_000; // 防攻击者用海量 IP 把 isolate 内存撑满
 
 export function memLimitAllowed(bucket, ip, { limit, windowMs, nowMs }) {
   if (!limit || limit <= 0) return true;
+  // 防攻击者用海量 IP 把 isolate 内存撑满：满了整体清空再记账。
+  // ⚠️ 顺序必须是「先清空、再取记录」—— 之前把 clear 写在 get 之后，于是
+  // 刚被清空的桶还拿陈旧的 entry 判 count >= limit，白白多拒一次请求。
+  if (buckets.size > MAX_BUCKETS) buckets.clear();
   const key = `${bucket}:${ip}`;
   const entry = buckets.get(key);
-  if (buckets.size > MAX_BUCKETS) buckets.clear();
 
   if (!entry || nowMs - entry.windowStart >= windowMs) {
     buckets.set(key, { windowStart: nowMs, count: 1 });

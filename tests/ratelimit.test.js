@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayKey, hourKey, clientIp } from '../src/lib/ratelimit.js';
+import { hourKey, dayStartMs, clientIp } from '../src/lib/ratelimit.js';
 import { memLimitAllowed, resetMemLimits } from '../src/lib/memlimit.js';
 import { makeHarness, registerOwner } from './helpers.js';
 
@@ -7,11 +7,12 @@ describe('限流时间桶按 UTC+8 切分', () => {
   it('UTC 15:30 = 北京 23:30（当天）；UTC 16:30 = 北京次日 00:30', () => {
     const utc1530 = Date.parse('2026-12-16T15:30:00Z');
     const utc1630 = Date.parse('2026-12-16T16:30:00Z');
-    expect(dayKey(utc1530)).toBe('2026-12-16');
-    expect(dayKey(utc1630)).toBe('2026-12-17');
+    // 北京 12-16 00:00 == UTC 12-15 16:00；跨过北京零点后「当天」的起点跳到下一天
+    expect(new Date(dayStartMs(utc1530)).toISOString()).toBe('2026-12-15T16:00:00.000Z');
+    expect(new Date(dayStartMs(utc1630)).toISOString()).toBe('2026-12-16T16:00:00.000Z');
     expect(hourKey(utc1630)).toBe('2026-12-17T00');
     // 偏移可配（传 0 就是 UTC 口径）
-    expect(dayKey(utc1630, 0)).toBe('2026-12-16');
+    expect(new Date(dayStartMs(utc1630, 0)).toISOString()).toBe('2026-12-16T00:00:00.000Z');
   });
 
   it('车主日额度在北京时间零点重置，不是 UTC 零点（= 北京时间早上 8 点）', async () => {
@@ -81,5 +82,15 @@ describe('读接口内存限流（零 KV 写）', () => {
     expect(memLimitAllowed('t', 'ip', opts)).toBe(false);
     expect(memLimitAllowed('t', 'ip', { ...opts, nowMs: 1000 })).toBe(true);
     expect(memLimitAllowed('t', 'ip', { ...opts, nowMs: 1000, limit: 0 })).toBe(true);
+  });
+
+  it('桶数量超上限时「先清空再记账」——清空后同 IP 重新拿到完整额度（不是白拒一次）', () => {
+    resetMemLimits();
+    const opts = { limit: 1, windowMs: 60_000, nowMs: 0 };
+    // 10001 个不同 IP 把桶填到上限之上，下一次调用必然触发整体清空
+    for (let i = 0; i < 10_001; i += 1) memLimitAllowed('bulk', `ip${i}`, opts);
+    // 清空之后 ip0 应该是「没见过」的状态 → 放行；如果 clear 写在 get 之后，
+    // 这里会拿旧 entry 判 count >= limit 而误拒。
+    expect(memLimitAllowed('bulk', 'ip0', opts)).toBe(true);
   });
 });

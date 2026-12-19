@@ -5,9 +5,11 @@
  * 并且有单元测试钉住 —— 避免出现「文档写能配、代码根本不读」的情况。
  */
 
-function intOr(value, fallback, { min = 1 } = {}) {
+function intOr(value, fallback, { min = 1, max = 1e9 } = {}) {
   const n = Number.parseInt(value, 10);
-  if (!Number.isFinite(n) || n < min) return fallback;
+  // 上下限都必须判：只有下限的话，`MAX_PER_DAY=999999` 这种手滑会静默生效，
+  // 直接把 KV 免费额度（1000 写/天）打爆。越界一律回落默认值。
+  if (!Number.isFinite(n) || n < min || n > max) return fallback;
   return n;
 }
 
@@ -35,27 +37,46 @@ export const DEFAULTS = {
   ALLOWED_COUNTRIES: ['CN', 'HK', 'MO'],
 };
 
+/**
+ * 每个数字参数的可接受区间 —— 越界回落默认值（不要让手滑静默生效）。
+ * 上限给得宽松但足以挡住「多写一个 0」「写成毫秒」这类错误：
+ * 例如超时 30s（Workers 单次出站上限）、时区 -12~+14（真实时区范围）。
+ */
+export const LIMITS = {
+  MAX_PER_DAY: { min: 1, max: 500 },
+  NO_LOCATION_DELAY_MS: { min: 1, max: 600_000 },
+  REQUESTER_COOLDOWN_MS: { min: 1, max: 24 * 3_600_000 },
+  MAX_PER_HOUR_PER_IP: { min: 1, max: 1_000 },
+  MAX_REGISTER_PER_HOUR_PER_IP: { min: 1, max: 1_000 },
+  MAX_SCAN_PER_HOUR_PER_IP: { min: 1, max: 100_000 },
+  TIMEZONE_OFFSET_HOURS: { min: -12, max: 14 },
+  NOTIF_TTL_SECONDS: { min: 60, max: 30 * 86400 },
+  CONFIRM_TTL_SECONDS: { min: 60, max: 30 * 86400 },
+  OUTBOUND_TIMEOUT_MS: { min: 200, max: 30_000 },
+  MAX_PLATES: { min: 1, max: 50 },
+};
+
 export function readConfig(env = {}) {
   return {
     // 每位车主每天最多收到几次推送
-    maxPerDay: intOr(env.MAX_PER_DAY, DEFAULTS.MAX_PER_DAY),
+    maxPerDay: intOr(env.MAX_PER_DAY, DEFAULTS.MAX_PER_DAY, LIMITS.MAX_PER_DAY),
     // 未提供定位时的防骚扰延迟
-    noLocationDelayMs: intOr(env.NO_LOCATION_DELAY_MS, DEFAULTS.NO_LOCATION_DELAY_MS),
+    noLocationDelayMs: intOr(env.NO_LOCATION_DELAY_MS, DEFAULTS.NO_LOCATION_DELAY_MS, LIMITS.NO_LOCATION_DELAY_MS),
     // 同一个请求方 IP 对同一位车主的冷却时间
-    requesterCooldownMs: intOr(env.REQUESTER_COOLDOWN_MS, DEFAULTS.REQUESTER_COOLDOWN_MS),
+    requesterCooldownMs: intOr(env.REQUESTER_COOLDOWN_MS, DEFAULTS.REQUESTER_COOLDOWN_MS, LIMITS.REQUESTER_COOLDOWN_MS),
     // 同一个 IP 每小时的发送上限（防跨车主扫射）
-    maxPerHourPerIp: intOr(env.MAX_PER_HOUR_PER_IP, DEFAULTS.MAX_PER_HOUR_PER_IP),
+    maxPerHourPerIp: intOr(env.MAX_PER_HOUR_PER_IP, DEFAULTS.MAX_PER_HOUR_PER_IP, LIMITS.MAX_PER_HOUR_PER_IP),
     // 注册接口的 IP 每小时上限（写接口，被刷会烧 KV 写额度）
-    maxRegisterPerHourPerIp: intOr(env.MAX_REGISTER_PER_HOUR_PER_IP, DEFAULTS.MAX_REGISTER_PER_HOUR_PER_IP),
+    maxRegisterPerHourPerIp: intOr(env.MAX_REGISTER_PER_HOUR_PER_IP, DEFAULTS.MAX_REGISTER_PER_HOUR_PER_IP, LIMITS.MAX_REGISTER_PER_HOUR_PER_IP),
     // 读接口（扫码 / 状态 / 历史 / 二维码）的每 isolate 内存限流上限
-    maxScanPerHourPerIp: intOr(env.MAX_SCAN_PER_HOUR_PER_IP, DEFAULTS.MAX_SCAN_PER_HOUR_PER_IP),
+    maxScanPerHourPerIp: intOr(env.MAX_SCAN_PER_HOUR_PER_IP, DEFAULTS.MAX_SCAN_PER_HOUR_PER_IP, LIMITS.MAX_SCAN_PER_HOUR_PER_IP),
     // 日 / 小时额度按此时区切分（默认 UTC+8：国内用户不会在早上 8 点被重置额度）
-    timezoneOffsetHours: intOr(env.TIMEZONE_OFFSET_HOURS, DEFAULTS.TIMEZONE_OFFSET_HOURS, { min: -12 }),
+    timezoneOffsetHours: intOr(env.TIMEZONE_OFFSET_HOURS, DEFAULTS.TIMEZONE_OFFSET_HOURS, LIMITS.TIMEZONE_OFFSET_HOURS),
     // 通知记录在 KV 里的存活时间
-    notifTtlSeconds: intOr(env.NOTIF_TTL_SECONDS, DEFAULTS.NOTIF_TTL_SECONDS, { min: 60 }),
-    confirmTtlSeconds: intOr(env.CONFIRM_TTL_SECONDS, DEFAULTS.CONFIRM_TTL_SECONDS, { min: 60 }),
-    outboundTimeoutMs: intOr(env.OUTBOUND_TIMEOUT_MS, DEFAULTS.OUTBOUND_TIMEOUT_MS, { min: 200 }),
-    maxPlates: intOr(env.MAX_PLATES, DEFAULTS.MAX_PLATES),
+    notifTtlSeconds: intOr(env.NOTIF_TTL_SECONDS, DEFAULTS.NOTIF_TTL_SECONDS, LIMITS.NOTIF_TTL_SECONDS),
+    confirmTtlSeconds: intOr(env.CONFIRM_TTL_SECONDS, DEFAULTS.CONFIRM_TTL_SECONDS, LIMITS.CONFIRM_TTL_SECONDS),
+    outboundTimeoutMs: intOr(env.OUTBOUND_TIMEOUT_MS, DEFAULTS.OUTBOUND_TIMEOUT_MS, LIMITS.OUTBOUND_TIMEOUT_MS),
+    maxPlates: intOr(env.MAX_PLATES, DEFAULTS.MAX_PLATES, LIMITS.MAX_PLATES),
     barkBaseUrl: (env.BARK_BASE_URL || 'https://api.day.app').replace(/\/+$/, ''),
     // 确认链接前缀；留空时用请求自身的 origin（同源部署，无需配置）
     confirmBaseUrl: (env.CONFIRM_BASE_URL || '').replace(/\/+$/, ''),
@@ -65,6 +86,6 @@ export function readConfig(env = {}) {
     allowedCountries: list(env.ALLOWED_COUNTRIES, DEFAULTS.ALLOWED_COUNTRIES).map((c) => c.toUpperCase()),
     // 本地测试 / 联调可以关掉地域门禁
     geoGate: String(env.GEO_GATE ?? 'on').toLowerCase() !== 'off',
-    appVersion: env.APP_VERSION || '1.4.0',
+    appVersion: env.APP_VERSION || '1.4.1',
   };
 }

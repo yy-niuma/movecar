@@ -1,5 +1,40 @@
 # 更新日志
 
+## 1.4.1（2026-12-19）
+
+批次 G：安全与边界修正（功能行为不变）。
+
+- **修 `public/qr.html` 反射型 DOM XSS**：`?scan_id=` / `?token=` 的值以前用 `innerHTML` 拼成
+  `Scan ID：<code>…</code>` —— 等于把 URL 参数交给 HTML 解析器。真浏览器打开
+  `qr.html?scan_id="><img src=x onerror="document.title='XSS_OK'">` 时事件处理器当场执行
+  （线上 CSP 是 `script-src 'self' 'unsafe-inline'`、没有 nonce/hash ⇒ 内联事件处理器被允许，
+  所以线上同样能打）。现在改成 `createElement` + `textContent` 写 `tokenDisplay`。
+- **URL 参数拼进 URL 一律 `encodeURIComponent`**：`qr.html` 的二维码链接（`scan_id` / `token`
+  以前裸拼，`&` `#` 会把二维码内容截成别的参数）与 `app.js` 的 `/api/scan|qr` 查询路径
+  （裸拼时 `../` 会被浏览器归一化到别的路径）。
+- **新增前端渲染守卫 `tests/frontend.test.js`**：`public/**` 里 `innerHTML` / `outerHTML`
+  只允许赋空串（清空容器），并禁止 `insertAdjacentHTML` / `document.write` / `eval` /
+  `new Function`。这层原先**零守护** —— HTML 里的内联脚本既不进 eslint、也不进覆盖率，
+  e2e 16 项全是 API 级、不碰页面。
+- **写清地域门禁的作用范围**：`wrangler.jsonc` 没有 `assets.run_worker_first`，静态资源由
+  Assets 直接返回、不经过 Worker ⇒ 境外能打开首页/注册页/确认页，但一切 `/api/*` 仍 403
+  （fail-closed 在 API 层成立）。实测：不带 `CF-IPCountry` 请求 `/` 得 200、`/api/scan/x` 得 403。
+  想连静态一起锁：加 `assets.run_worker_first: true`（代价静态也过 Worker）或上 WAF。
+- **读限流桶「先清空再记账」**（`src/lib/memlimit.js`）：`buckets.clear()` 以前写在 `get` 之后，
+  刚被清空的桶还拿旧 entry 判 `count >= limit`，白拒一次请求。
+- **数字参数补上限**（`src/lib/config.js` 新增 `LIMITS`）：只有下限时 `MAX_PER_DAY=999999`
+  这类手滑会静默生效、直接打爆免费 KV 写额度（1000/天）；越界一律回落默认值。
+- **API 响应补 `Referrer-Policy: no-referrer`**（`_headers` 只作用于静态资源），含 500 兜底那条。
+- **删死代码**：`validateNotify` 返回的 `maxPlates`（无人读取，`cfg` 参数随之摘掉）、
+  `PLATE_RE` 旧别名、`dayKey`（日额度改成从 history 数之后就没人用了，测试改钉 `dayStartMs`）。
+- **补错误路径用例**（`tests/error_paths.test.js`）：兜底 500、`AbortSignal.timeout` 不可用、
+  bark_key 像 URL 但解析失败、Bark 200 但非 JSON、`TimeoutError` 归一、高德不可达降级、
+  非法 Origin、`request.text()` 抛、脏数据 404、未知投递错误归一成 `failed`。
+  全套 **190 → 208 条**（21 个文件），行覆盖 98.94% → **100%**、分支 90.42% → **92.76%**
+  （门槛 95 / 85）。
+- **文档纠偏**：`deploy.md` 的「81 条用例」「上传 9 个静态文件」「环境变量表在 README（已搬进
+  `docs/config.md`）」三处过期数字/指向修掉，health 示例版本号跟上。
+
 ## 1.4.0（2026-12-17）
 
 批次 F：夜间免打扰（静音时段）+ 紧急穿透 —— 路线图上最后一个功能项。
