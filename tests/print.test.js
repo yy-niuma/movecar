@@ -68,7 +68,21 @@ describe('打印页：60×80mm 小卡 + 美化', () => {
     expect(printHtml).toContain('function qrKey()');
     expect(printHtml).toContain("`${state.theme}|${state.qrStyle}|${state.logo ? 'logo' : 'plain'}`");
     expect(printHtml).toContain('if (!qrCache[key]) qrCache[key] = renderQr();');
-    expect(printHtml).toContain('img.src = qrCache[qrKey()];');
+    // 缓存里存的是 { url, canvas }：预览用 url，导出直接用 canvas
+    expect(printHtml).toContain("return { url: cv.toDataURL('image/png'), canvas: cv };");
+    expect(printHtml).toContain('buildTile(L, T, qrCache[key].url)');
+  });
+
+  it('导出 PNG 直接画二维码 canvas —— 不再有会挂起的异步解码步骤', () => {
+    // 实测：点了「下载 PNG」既不出文件也不报错，promise 一直 pending
+    expect(printHtml).not.toContain('img.decode');
+    expect(printHtml).not.toContain('new Image(');
+    expect(printHtml).toContain("const canvas = (qrCache[qrKey()] || (qrCache[qrKey()] = renderQr())).canvas;");
+    expect(printHtml).toContain('ctx.drawImage(canvas, qx, qy, qrPx, qrPx);');
+    expect(printHtml).toContain('ctx.drawImage(canvas, qx, pad, qrPx, qrPx);');
+    // 导出（成功或失败）都要给用户一句话，原来成功时什么都不说
+    expect(printHtml).toContain('已导出 PNG：');
+    expect(printHtml).toContain("setMsg('导出失败：' + e.message)");
   });
 
   it('尺寸全部用 mm 排版，@page 按版式切换（单卡实际毫米 / 拼版 A4）', () => {

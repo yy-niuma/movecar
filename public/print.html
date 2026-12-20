@@ -288,7 +288,9 @@ function renderQr() {
     }
   }
   if (state.logo) drawCenterLogo(ctx, size);
-  return cv.toDataURL('image/png');
+  // 同时给 dataURL（<img> 预览用）和 canvas 本体（导出 PNG 用）——
+  // 导出端不要再造一个 Image 去等它异步解码，那条路会挂起。
+  return { url: cv.toDataURL('image/png'), canvas: cv };
 }
 
 /** 缓存键：配色 / 风格 / 图标任一变化都要重画。 */
@@ -363,11 +365,11 @@ async function render() {
 
   sheet.innerHTML = '';
   const total = L.cols * L.rows;
-  for (let i = 0; i < total; i += 1) sheet.appendChild(buildTile(L, T, qrCache[key]));
+  for (let i = 0; i < total; i += 1) sheet.appendChild(buildTile(L, T, qrCache[key].url));
 }
 
 /** 下载当前版式的单张 PNG（300 dpi，送打印店用） */
-async function downloadPng() {
+function downloadPng() {
   const L = currentLayout();
   const T = currentTheme();
   const px = 300 / 25.4; // 每毫米像素数
@@ -382,19 +384,22 @@ async function downloadPng() {
 
   const qrPx = L.q * px;
   const pad = (parseFloat(L.pad) / 100) * L.w * px;
-  const img = new Image();
-  img.src = qrCache[qrKey()];
-  await img.decode();
+  // ⚠️ 导出这条路上不要再造 Image 对象并等它异步解码：
+  // 解码是个会挂起的异步步骤（被节流的标签页里迟迟不 resolve ⇒ 点了既不出文件也不报错），
+  // 缓存键缺失时更是只剩一句 EncodingError。renderQr 本来就画好了 canvas，直接 drawImage 它：
+  // 同步、零等待，缓存丢了也当场补一张。
+  const canvas = (qrCache[qrKey()] || (qrCache[qrKey()] = renderQr())).canvas;
+  if (!canvas) throw new Error('二维码还没画出来');
 
   if (L.row) {
     const qx = pad;
     const qy = (cv.height - qrPx) / 2;
-    ctx.drawImage(img, qx, qy, qrPx, qrPx);
+    ctx.drawImage(canvas, qx, qy, qrPx, qrPx);
     drawLines(ctx, [state.title, state.sub, state.showOwner ? `车主：${state.ownerName}` : '', state.foot],
       qx + qrPx + L.gap * px, cv.height / 2, cv.width - (qx + qrPx + L.gap * px) - pad * 0.6, L, px, 'left');
   } else {
     const qx = (cv.width - qrPx) / 2;
-    ctx.drawImage(img, qx, pad, qrPx, qrPx);
+    ctx.drawImage(canvas, qx, pad, qrPx, qrPx);
     drawLines(ctx, [state.title, state.sub, state.showOwner ? `车主：${state.ownerName}` : '', L.round ? '' : state.foot],
       cv.width / 2, pad + qrPx + L.gap * px, cv.width - 2 * pad, L, px, 'center');
   }
@@ -517,7 +522,13 @@ for (const id of ['title', 'sub', 'foot']) {
 }
 el('printBtn').addEventListener('click', () => window.print());
 el('pngBtn').addEventListener('click', () => {
-  downloadPng().catch((e) => setMsg('导出失败：' + e.message));
+  const L = currentLayout();
+  try {
+    downloadPng();
+    setMsg(`已导出 PNG：${L.w}×${L.h}mm（300dpi），请查看浏览器下载。`);
+  } catch (e) {
+    setMsg('导出失败：' + e.message);
+  }
 });
 
 boot().catch((e) => setMsg('初始化失败：' + e.message));

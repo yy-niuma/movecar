@@ -57,16 +57,16 @@
       </div>
 
       <div class="field" id="locationGroup">
-        <span class="label">您的位置 <span class="optional">必填 · 会告诉车主</span></span>
+        <span class="label">您的位置 <span class="optional">可选 · 会告诉车主</span></span>
         <button type="button" class="location-btn" id="getLocBtn">获取当前位置</button>
-        <p class="hint" id="locHint" aria-live="polite">获取位置后才能提交</p>
+        <p class="hint" id="locHint" aria-live="polite">不填也能通知，只是要在 30 秒后才发送</p>
         <input type="hidden" id="userLat" value="">
         <input type="hidden" id="userLon" value="">
       </div>
 
       <div class="field" id="carPlateGroup">
         <div class="label-row">
-          <span class="label">车牌号 <span class="optional">必填</span></span>
+          <span class="label">被挡车牌 <span class="optional">可不填</span></span>
           <label class="check check--inline">
             <input type="checkbox" id="evToggle"> 新能源（8 位）
           </label>
@@ -125,6 +125,9 @@
 
       <button type="submit" class="btn btn-primary" id="submitBtn">通知车主挪车</button>
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      <!-- 提交成功后 5 分钟冷却：返回表单时这里也要显示剩余时间（按钮同时被禁用），
+           否则按钮看起来能点、点了必然 429 -->
+      <p class="cooldown-tip" id="cooldownFormTip" role="status" aria-live="polite" style="display:none;"></p>
       <!-- 车主开了夜间免打扰时（服务端回 muted: true）才显示：一键越过，立即推送 -->
       <button type="button" class="btn btn-ghost" id="muteBypassBtn" style="display:none;margin-top:10px;" onclick="bypassMute()">仍然立即通知（越过免打扰）</button>
     </form>

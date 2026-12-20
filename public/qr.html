@@ -169,14 +169,20 @@ document.getElementById('printBtn').addEventListener('click', () => {
 });
 
 document.getElementById('copyUrlBtn').addEventListener('click', () => {
-  if (!currentUrl) return;
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(currentUrl).then(() => {
-      const btn = document.getElementById('copyUrlBtn');
-      btn.textContent = '已复制';
-      setTimeout(() => btn.textContent = '复制链接', 1500);
-    });
+  if (!currentUrl) { showErr('先点「生成二维码」，再复制链接'); return; }
+  const btn = document.getElementById('copyUrlBtn');
+  // ⚠️ 原来只写了成功分支，没有 .catch、也没处理「没有 clipboard」：
+  // 剪贴板权限被拒 / 非安全上下文时按钮点了毫无反应。
+  if (!navigator.clipboard) {
+    showErr('此浏览器不支持自动复制，请长按二维码下方链接手动选中复制');
+    return;
   }
+  navigator.clipboard.writeText(currentUrl).then(() => {
+    btn.textContent = '已复制';
+    setTimeout(() => btn.textContent = '复制链接', 1500);
+  }).catch(() => {
+    showErr('复制失败（浏览器拒绝了剪贴板权限），请长按链接手动选中复制');
+  });
 });
 </script>
 </body>

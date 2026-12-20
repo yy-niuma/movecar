@@ -163,6 +163,8 @@ function showError(msg) {
 
 function showDone(icon, kind, title, msg) {
   document.getElementById('content').style.display = 'none';
+  // 已经确认 / 已拒绝时也要把「加载中…」收起来（原来漏了就永远挂在卡片上方）
+  document.getElementById('loading').style.display = 'none';
   document.getElementById('done').style.display = 'block';
   const iconEl = document.getElementById('doneIcon');
   iconEl.textContent = icon;

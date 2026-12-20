@@ -96,6 +96,7 @@ function onKey(char) {
   activeIndex++;
   updateActiveCell();
   updatePlateHint();
+  keepActiveCellVisible();
 
   if (activeIndex < maxIdx) {
     // 智能切键盘：自动切换到下一位对应的键盘
@@ -179,17 +180,40 @@ document.querySelectorAll('.plate-char-cell').forEach(cell => {
 });
 
 // ── 显示键盘 ──
+// 键盘是 fixed 贴底抽屉：它占的高度必须从页面底部让出来（--kb-h → body padding-bottom），
+// 否则小屏（375×667）上车牌格被盖住又滚不上来（原来 body.keyboard-open 还写了
+// overflow:hidden，scrollY 恒为 0，scrollIntoView 完全无效）。
+function syncKeyboardSpace() {
+  const kb = document.getElementById('virtKeyboard');
+  const shown = kb.classList.contains('show');
+  const h = shown ? Math.ceil(kb.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty('--kb-h', h + 'px');
+}
+
+function keepActiveCellVisible() {
+  const cell = document.querySelector('.plate-char-cell.active');
+  const kb = document.getElementById('virtKeyboard');
+  if (!cell || !kb.classList.contains('show')) return;
+  const overlap = cell.getBoundingClientRect().bottom + 16 - kb.getBoundingClientRect().top;
+  if (overlap > 0) window.scrollBy({ top: overlap, behavior: 'auto' });
+}
+
 function showKeyboard() {
   const kb = document.getElementById('virtKeyboard');
   kb.classList.add('show');
   document.body.classList.add('keyboard-open');
   keyboardShown = true;
   showKbTab('province');
-  // 滚动车牌格到可视区域，避免被键盘遮挡
-  const activeCell = document.querySelector('.plate-char-cell.active');
-  if (activeCell) {
-    setTimeout(() => activeCell.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
-  }
+  // ⚠️ 必须同步量一次 + 同步滚：只挂在 requestAnimationFrame 里，被节流 / 后台的
+  // 标签页（以及无头浏览器）根本不会触发回调 ⇒ --kb-h 永远是空、格子照样被盖住。
+  // 类已经加上去了，getBoundingClientRect 会当场强制布局，量出来的高度就是准的。
+  syncKeyboardSpace();
+  keepActiveCellVisible();
+  // 真机上安全区 / 字体渲染可能要等一帧才落定，再校一次（不影响上面同步那次的正确性）
+  requestAnimationFrame(() => {
+    syncKeyboardSpace();
+    keepActiveCellVisible();
+  });
   if (navigator.userAgent.match(/iphone|ipad/i)) {
     kb.style.paddingBottom = 'max(8px, env(safe-area-inset-bottom))';
   }
@@ -200,6 +224,7 @@ function hideKeyboard() {
   document.getElementById('virtKeyboard').classList.remove('show');
   document.body.classList.remove('keyboard-open');
   keyboardShown = false;
+  syncKeyboardSpace();
 }
 
 // ── 点击空白隐藏键盘 ──
@@ -318,8 +343,9 @@ document.querySelectorAll('.scenario-btn').forEach(btn => {
     document.querySelectorAll('.scenario-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     savedScenario = btn.dataset.val;
-    document.getElementById('scenario').value = btn.dataset.val;
-    document.getElementById("submitBtn").disabled = false;
+    document.getElementById("scenario").value = btn.dataset.val;
+    // 冷却期间不许把按钮重新点亮（原来无条件 false，等于自己绕过了 5 分钟冷却）
+    if (cooldownLeft <= 0) document.getElementById("submitBtn").disabled = false;
   });
 });
 
@@ -359,24 +385,40 @@ function hideLoading() {
 }
 
 // ── 获取位置 ──
+// 原来没给 getCurrentPosition 传 timeout：权限弹窗被忽略 / 定位服务卡住时，
+// 按钮文案永久停在「正在获取位置...」，按钮也不会恢复可点（实测直接挂起）。
 function getLocation() {
+  const btn = document.getElementById("getLocBtn");
+  const hint = document.getElementById("locHint");
   if (!navigator.geolocation) {
     showErr("浏览器不支持定位功能");
     return;
   }
-  document.getElementById("locHint").textContent = "正在获取位置...";
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = "正在获取位置...";
+  hint.textContent = "正在获取位置...";
+  hint.className = "hint";
   navigator.geolocation.getCurrentPosition(
     pos => {
       document.getElementById("userLat").value = pos.coords.latitude;
       document.getElementById("userLon").value = pos.coords.longitude;
-      document.getElementById("locHint").textContent = "位置已获取";
-      document.getElementById("locHint").className = "hint is-ok";
-      document.getElementById("getLocBtn").classList.add("success");
+      hint.textContent = "位置已获取";
+      hint.className = "hint is-ok";
+      btn.classList.add("success");
+      btn.textContent = "重新获取位置";
+      btn.disabled = false;
     },
-    () => {
-      document.getElementById("locHint").textContent = "无法获取位置，请重试";
-      document.getElementById("locHint").className = "hint is-err";
-    }
+    err => {
+      const timeout = err && err.code === 3;
+      hint.textContent = timeout
+        ? "定位超时了，可以重试；不填定位也能通知，只是要等 30 秒后发送"
+        : "拿不到位置（未授权或定位不可用）；不填定位也能通知，只是要等 30 秒后发送";
+      hint.className = "hint is-err";
+      btn.textContent = "获取当前位置";
+      btn.disabled = false;
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
   );
 }
 
@@ -387,8 +429,14 @@ function doSubmit() {
   msg.textContent = "";
   msg.className = "msg";
   if (!selectedMsg) { showErr("请选择情况说明"); return; }
+  // ⚠️ 被挡车牌在服务端是可选项（car_plate 可空），页面原来却强制 7 位：
+  // 现实中很多人真的没注意挡住自己的是哪辆车，被拦在这一步就直接放弃了。
+  // 现在：可以不填；只填了一半才提示补齐。
   const carPlate = getCarPlate();
-  if (!carPlate || carPlate.length < 7) { showErr("请完整填写车牌号"); return; }
+  if (carPlate && carPlate.length < 7) {
+    showErr("车牌号还没填完（不填也能通知；要清空请点键盘上的「删除」）");
+    return;
+  }
   const userLat = parseFloat(document.getElementById("userLat").value) || 0;
   const userLon = parseFloat(document.getElementById("userLon").value) || 0;
   doNotify(savedScenario, currentUrgency, selectedMsg, userLat, userLon);
@@ -424,7 +472,11 @@ function doNotify(scenario, urgency, message, userLat, userLon, preempt) {
       else showSuccessView();
     } else if (data.muted) {
       showMuted(data);
-    } else { showErr("发送失败：" + (data.message || "请稍后重试")); }
+    } else {
+      // ⚠️ 4xx 的原因在 detail 里（cooldown / 限流 / 额度），429 也是 detail。
+      // 原来只读 data.message ⇒ 真实原因被丢成「请稍后重试」，用户只会反复点。
+      showErr("发送失败：" + (data.detail || data.message || "请稍后重试"));
+    }
   }).catch(err => {
     clearTimeout(timeout);
     hideLoading();
@@ -641,6 +693,44 @@ function focusView(id) {
   try { el.focus(); } catch (_) {}
 }
 
+// ── 5 分钟冷却（服务端硬限制：同 IP 对同车主 5 分钟一条）──────────────
+// 原来是 showSuccessView 里的一个局部计时器：点了「返回」之后 formView 回来，
+// 但 submitBtn 还是 disabled、也没有任何解释（实测：成功页返回后两个视图同时可见 + 按钮点不动）。
+// 现在冷却状态是模块级的，两个视图共用，返回后按钮和提示都跟着它走。
+let cooldownLeft = 0;
+let cooldownTimer = null;
+
+function renderCooldown() {
+  const tip = document.getElementById("cooldownTip");
+  const formTip = document.getElementById("cooldownFormTip");
+  const submitBtn = document.getElementById("submitBtn");
+  const text = cooldownLeft > 0 ? "⏱️ " + Math.ceil(cooldownLeft / 60) + "分钟后可再次提交" : "";
+  if (tip) {
+    tip.textContent = text;
+    tip.style.display = cooldownLeft > 0 ? "block" : "none";
+  }
+  if (formTip) {
+    formTip.textContent = text;
+    formTip.style.display = cooldownLeft > 0 ? "block" : "none";
+  }
+  if (submitBtn) submitBtn.disabled = cooldownLeft > 0;
+}
+
+function startCooldown(seconds) {
+  cooldownLeft = seconds;
+  if (cooldownTimer) clearInterval(cooldownTimer);
+  renderCooldown();
+  cooldownTimer = setInterval(() => {
+    cooldownLeft -= 1;
+    if (cooldownLeft <= 0) {
+      cooldownLeft = 0;
+      clearInterval(cooldownTimer);
+      cooldownTimer = null;
+    }
+    renderCooldown();
+  }, 1000);
+}
+
 function showSuccessView() {
   if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
   document.getElementById("formView").style.display = "none";
@@ -648,19 +738,16 @@ function showSuccessView() {
   document.getElementById("confirmedView").style.display = "none";
   document.getElementById("successView").style.display = "block";
   focusView("successView");
-  let remaining = 300;
-  const tip = document.getElementById("cooldownTip");
   const backBtn = document.getElementById("backToFormBtn");
-  const submitBtn = document.getElementById("submitBtn");
-  tip.style.display = "block";
   backBtn.style.display = "inline-block";
-  submitBtn.disabled = true;
-  const interval = setInterval(() => {
-    remaining -= 1;
-    if (remaining <= 0) { clearInterval(interval); tip.style.display = "none"; backBtn.style.display = "none"; submitBtn.disabled = false; }
-    else tip.textContent = "⏱️ " + Math.ceil(remaining / 60) + "分钟后可再次提交";
-  }, 1000);
-  backBtn.onclick = () => { document.getElementById("confirmedView").style.display = "none"; document.getElementById("formView").style.display = "block"; };
+  startCooldown(300);
+  backBtn.onclick = () => {
+    // 成功页也要一起收起来 —— 原来只切了 confirmedView / formView，
+    // 于是 successView 和 formView 同时可见，按钮却还是禁用的。
+    document.getElementById("successView").style.display = "none";
+    document.getElementById("formView").style.display = "block";
+    focusView("formView");
+  };
 }
 
 function doSendAfterCountdown() {

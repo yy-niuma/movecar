@@ -16,7 +16,7 @@
     <h2>车主注册时存什么</h2>
     <ul>
       <li>你填的<strong>称呼</strong>（如「张先生」）</li>
-      <li>你填的<strong>车牌号</strong>（只用于防止同一车牌被别人重复注册）</li>
+      <li>你填的<strong>车牌号</strong>（只显示在你自己用 Token 打开的管理页里，方便核对是哪辆车；不建索引、不做去重，别人扫码看不到它）</li>
       <li>你的<strong>推送渠道</strong>：Bark Key 或 Webhook 地址（用来把提醒送到你手机上）</li>
       <li>一枚随机生成的<strong>二维码编号</strong>（印在车窗的码里）</li>
     </ul>
@@ -53,7 +53,7 @@
   <section>
     <h2>怎么删掉自己的数据</h2>
     <p>本项目没有后台账号系统，数据都在你的自部署实例里。想清掉某位车主：在 Cloudflare KV 里删除
-      <code>owner:&lt;token&gt;</code>、<code>owner_plate:&lt;车牌&gt;</code>、<code>owner_bark:&lt;key&gt;</code>、
+      <code>owner:&lt;token&gt;</code>、<code>owner_bark:&lt;key&gt;</code>、
       <code>scan:&lt;二维码编号&gt;</code>、<code>history:&lt;token&gt;</code> 即可，其余通知记录会按 TTL 自动过期。
       也可以在<a href="manage.html">车主自助管理</a>页用 Token 一键删除。</p>
   </section>

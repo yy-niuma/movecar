@@ -67,6 +67,9 @@
 
     <div class="qr-preview" id="qrPreview"></div>
 
+    <!-- 结果视图里的提示（表单里的 #msg 此刻是隐藏的）：复制失败等原因要在这里说 -->
+    <div class="msg" id="resultMsg" role="status" aria-live="polite"></div>
+
     <div class="action-btns">
       <button type="button" class="action-btn primary" id="goQrBtn">生成/下载二维码</button>
       <button type="button" class="action-btn" id="copyTokenBtn">复制 Token</button>
@@ -214,9 +217,18 @@ function createPlateItem() {
   return item;
 }
 
+/**
+ * 读出页面上填好的车牌。
+ * ⚠️ 省/字母两个下拉有默认值（京 / A），所以「一行都没填」也会拼出个假车牌「京A」——
+ * 原来只要有默认值就被当成一辆车，于是空表单提交报的是「车牌格式错误：京A」，
+ * 本该出现的「请至少填写一个完整车牌号」永远走不到。
+ * 现在：数字位一位没填 = 这一行没填（跳过）；填了一部分 = incomplete（提示还没填完）。
+ * @returns {{plates: string[], incomplete: string[]}}
+ */
 function getAllPlates() {
   const items = document.querySelectorAll('.plate-item');
   const plates = [];
+  const incomplete = [];
   items.forEach(item => {
     const row = item.querySelector('.plate-row');
     const selects = row.querySelectorAll('select');
@@ -233,13 +245,14 @@ function getAllPlates() {
     const p2 = selects[1];
     const all = [...selects, ...inputs].sort((a, b) => a.offsetLeft - b.offsetLeft);
     const ps3 = all[2], ps4 = all[3], ps5 = all[4], ps6 = all[5], ps7 = all[6], ps8 = all[7];
-    if (p1.value && p2.value) {
-      let plate = p1.value + p2.value + (ps3?.value||'') + (ps4?.value||'') + (ps5?.value||'') + (ps6?.value||'') + (ps7?.value||'');
-      if (ps8 && ps8.style.display !== 'none' && ps8.value) plate += ps8.value;
-      plates.push(plate);
-    }
+    const digits = [ps3, ps4, ps5, ps6, ps7].map(i => (i?.value || '').trim());
+    if (digits.every(v => !v)) return; // 只有下拉默认值 ⇒ 这一行没填
+    let plate = p1.value + p2.value + digits.join('');
+    if (ps8 && ps8.style.display !== 'none' && ps8.value) plate += ps8.value;
+    if (digits.some(v => !v)) incomplete.push(plate);
+    else plates.push(plate);
   });
-  return plates;
+  return { plates, incomplete };
 }
 
 document.getElementById('plateList').appendChild(createPlateItem());
@@ -260,7 +273,13 @@ document.getElementById('regForm').addEventListener('submit', async e => {
   msg.textContent = '';
   msg.className = 'msg';
 
-  const plates = getAllPlates();
+  const { plates, incomplete } = getAllPlates();
+  if (incomplete.length) {
+    showErr('车牌还没填完：' + incomplete[0]);
+    btn.disabled = false;
+    btn.textContent = '注册并生成二维码';
+    return;
+  }
   if (plates.length === 0) {
     showErr('请至少填写一个完整车牌号');
     btn.disabled = false;
@@ -317,12 +336,34 @@ document.getElementById('regForm').addEventListener('submit', async e => {
   btn.textContent = '注册并生成二维码';
 });
 
+/**
+ * 结果视图的提示：表单里的 #msg 在注册成功后是隐藏的，往那里写等于没写。
+ */
+function showResultMsg(text) {
+  const el = document.getElementById('resultMsg');
+  if (!el) return;
+  el.textContent = text;
+  el.className = text ? 'msg err' : 'msg';
+}
+
 document.getElementById('copyTokenBtn').addEventListener('click', () => {
-  if (!savedToken || !navigator.clipboard) return;
+  const btn = document.getElementById('copyTokenBtn');
+  if (!savedToken) {
+    showResultMsg('还没有 Token 可复制：先点「注册并生成二维码」');
+    return;
+  }
+  // ⚠️ 原来没有 .catch，也没处理「没有 clipboard」：权限被拒 / 非安全上下文时
+  // 按钮点了毫无反应，用户不知道复制成功还是失败。
+  if (!navigator.clipboard) {
+    showResultMsg('此浏览器不支持自动复制，请长按 Token 手动选中复制');
+    return;
+  }
   navigator.clipboard.writeText(savedToken).then(() => {
-    const btn = document.getElementById('copyTokenBtn');
+    showResultMsg('');
     btn.textContent = '已复制';
-    setTimeout(() => btn.textContent = '复制 Token', 1500);
+    setTimeout(() => { btn.textContent = '复制 Token'; }, 1500);
+  }).catch(() => {
+    showResultMsg('复制失败（浏览器拒绝了剪贴板权限），请长按 Token 手动选中复制');
   });
 });
 
@@ -340,6 +381,8 @@ document.getElementById('regAgainBtn').addEventListener('click', () => {
   list.appendChild(createPlateItem());
   savedToken = '';
   savedScanId = '';
+  showResultMsg('');
+  document.getElementById('copyTokenBtn').textContent = '复制 Token';
 });
 </script>
 </body>

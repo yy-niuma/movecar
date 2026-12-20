@@ -86,6 +86,6 @@ export function readConfig(env = {}) {
     allowedCountries: list(env.ALLOWED_COUNTRIES, DEFAULTS.ALLOWED_COUNTRIES).map((c) => c.toUpperCase()),
     // 本地测试 / 联调可以关掉地域门禁
     geoGate: String(env.GEO_GATE ?? 'on').toLowerCase() !== 'off',
-    appVersion: env.APP_VERSION || '1.5.0',
+    appVersion: env.APP_VERSION || '1.5.1',
   };
 }

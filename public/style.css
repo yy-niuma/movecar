@@ -896,7 +896,10 @@ textarea:disabled {
 }
 
 body.keyboard-open {
-  overflow: hidden;
+  /* 键盘是 fixed 贴底抽屉：把同样高度的空间让出来（JS 量完写 --kb-h），
+     页面才滚得动 —— 原来这里锁的是滚动（overflow 隐藏），scrollY 恒为 0，
+     375×667 上正在输入的车牌格被键盘整块盖住又滚不上来。 */
+  padding-bottom: var(--kb-h, 0px);
 }
 
 /* ── 注册页：车牌列表（一行一辆，可删） ── */

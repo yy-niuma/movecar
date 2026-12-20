@@ -69,7 +69,10 @@ export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) 
     return {
       allowed: false,
       reason: 'requester_cooldown',
-      detail: `同一位置已通知过，请 ${sec} 秒后再试`,
+      // ⚠️ 冷却键是「同一个 IP（人）×同一位车主」，不是地理位置。
+      // 旧文案把这件事说成「同一位置」⇒ 扫码的人以为是定位出了问题（实测反馈），
+      // 现在直接讲清是「您刚刚已通知过这位车主」。
+      detail: `您刚刚已通知过这位车主，请 ${sec} 秒后再试`,
       retryAfterSec: sec,
     };
   }
