@@ -342,7 +342,9 @@ document.getElementById('regForm').addEventListener('submit', async e => {
 function showResultMsg(text) {
   const el = document.getElementById('resultMsg');
   if (!el) return;
-  el.textContent = text;
+  // 文案在 JS 里拼，所以自己过字典（i18n.js 只翻文本节点原文）
+  const I = window.MoveCarI18n;
+  el.textContent = text && I ? I.translateText(text, I.lang) : text;
   el.className = text ? 'msg err' : 'msg';
 }
 
@@ -360,8 +362,8 @@ document.getElementById('copyTokenBtn').addEventListener('click', () => {
   }
   navigator.clipboard.writeText(savedToken).then(() => {
     showResultMsg('');
-    btn.textContent = '已复制';
-    setTimeout(() => { btn.textContent = '复制 Token'; }, 1500);
+    btn.textContent = MoveCarI18n ? MoveCarI18n.t('已复制') : '已复制';
+    setTimeout(() => { btn.textContent = MoveCarI18n ? MoveCarI18n.t('复制 Token') : '复制 Token'; }, 1500);
   }).catch(() => {
     showResultMsg('复制失败（浏览器拒绝了剪贴板权限），请长按 Token 手动选中复制');
   });

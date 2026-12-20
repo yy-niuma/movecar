@@ -86,6 +86,351 @@
     '未送达': '未送達',
     '最多保留最近 50 条。用来核对「谁找过我、我确认了没」。':
       '最多保留最近 50 條。用來核對「誰找過我、我確認了沒」。',
+    // ── index.html / qr.html / print.html / app.js / common.js（批次 K：扫码落地页多语言） ──
+    '扫码挪车':
+      '掃碼挪車',
+    '车主，这里有人需要挪车':
+      '車主，這裡有人需要挪車',
+    '扫码一键通知，无需拨打电话':
+      '掃碼一鍵通知，無需撥打電話',
+    '请选择情况':
+      '請選擇情況',
+    '小区':
+      '小區',
+    '商场':
+      '商場',
+    '路边':
+      '路邊',
+    '出口':
+      '出口',
+    '车库':
+      '車庫',
+    '医院/学校':
+      '醫院/學校',
+    '景区':
+      '景區',
+    '加油站':
+      '加油站',
+    '其他':
+      '其他',
+    '堵住出口等紧急情况':
+      '堵住出口等緊急情況',
+    '影响他人停车':
+      '影響他人停車',
+    '轻微挡道':
+      '輕微擋道',
+    '您的位置':
+      '您的位置',
+    '可选 · 会告诉车主':
+      '選填 · 會告訴車主',
+    '获取当前位置':
+      '取得目前位置',
+    '不填也能通知，只是要在 30 秒后才发送':
+      '不填也能通知，只是要在 30 秒後才發送',
+    '可不填':
+      '可不填',
+    '新能源（8 位）':
+      '新能源（8 位）',
+    '请点击格子输入车牌号':
+      '請點格子輸入車牌號',
+    '情况说明':
+      '情況說明',
+    '必选':
+      '必選',
+    '堵住出口了，麻烦挪车':
+      '堵住出口了，麻煩挪車',
+    '占用我的车位了':
+      '佔用我的車位了',
+    '挡住去路了':
+      '擋住去路了',
+    '临时挡道，请配合':
+      '臨時擋道，請配合',
+    '通知车主挪车':
+      '通知車主挪車',
+    '仍然立即通知（越过免打扰）':
+      '仍然立即通知（越過免打擾）',
+    '已通知车主':
+      '已通知車主',
+    '车主已收到推送通知，请稍候片刻':
+      '車主已收到推播通知，請稍候片刻',
+    '返回':
+      '返回',
+    '等待发送':
+      '等待發送',
+    '为防止恶意骚扰，需等待 30 秒后才能发送通知':
+      '為防止惡意騷擾，需等待 30 秒後才能發送通知',
+    '秒后可发送':
+      '秒後可發送',
+    '立即通知车主':
+      '立即通知車主',
+    '返回修改':
+      '返回修改',
+    '车主暂时无法挪车':
+      '車主暫時無法挪車',
+    '车主回复暂时不便。若确实被挡住出不来，可以再提醒一次。':
+      '車主回覆暫時不便。若確實被擋住出不來，可以再提醒一次。',
+    '再提醒车主一次':
+      '再提醒車主一次',
+    '车主已确认':
+      '車主已確認',
+    '车主会尽快挪车，请稍候':
+      '車主會盡快挪車，請稍候',
+    '车主位置：':
+      '車主位置：',
+    '在地图上查看':
+      '在地圖上查看',
+    '仅对中国大陆用户开放':
+      '僅對中國大陸用戶開放',
+    '抱歉，本服务仅对中国大陆用户开放。':
+      '抱歉，本服務僅對中國大陸用戶開放。',
+    '请在大陆地区访问使用。':
+      '請在大陸地區訪問使用。',
+    '重试':
+      '重試',
+    '发送中...':
+      '傳送中...',
+    '省份':
+      '省份',
+    '字母':
+      '字母',
+    '数字':
+      '數字',
+    '收起':
+      '收起',
+    '删除':
+      '刪除',
+    '完成':
+      '完成',
+    '省':
+      '省',
+    '字':
+      '字',
+    '车牌虚拟键盘':
+      '車牌虛擬鍵盤',
+    '车牌号，点击格子输入':
+      '車牌號，點格子輸入',
+    '正在等车主确认…':
+      '正在等車主確認…',
+    '等待发送...':
+      '等待發送...',
+    '正在等待...':
+      '正在等待...',
+    '可以发送了':
+      '可以發送了',
+    '已等待足够时间，现在可以发送通知':
+      '已等待足夠時間，現在可以發送通知',
+    '已等待足够时间，请点击下方按钮通知车主':
+      '已等待足夠時間，請點下方按鈕通知車主',
+    '等待车主确认...':
+      '等待車主確認...',
+    '请稍候，车主确认后会通知您':
+      '請稍候，車主確認後會通知您',
+    '已再次提醒车主':
+      '已再次提醒車主',
+    '发送失败：':
+      '發送失敗：',
+    '请稍后重试':
+      '請稍後重試',
+    '网络错误，请稍后重试':
+      '網路錯誤，請稍後重試',
+    '发送超时，请重试':
+      '發送超時，請重試',
+    '通知发送失败':
+      '通知發送失敗',
+    '，请稍后重试':
+      '，請稍後重試',
+    '请选择情况说明':
+      '請選擇情況說明',
+    '车牌号还没填完（不填也能通知；要清空请点键盘上的「删除」）':
+      '車牌號還沒填完（不填也能通知；要清空請點鍵盤上的「刪除」）',
+    '浏览器不支持定位功能':
+      '瀏覽器不支援定位功能',
+    '正在获取位置...':
+      '正在取得位置...',
+    '位置已获取':
+      '位置已取得',
+    '重新获取位置':
+      '重新取得位置',
+    '定位超时了，可以重试；不填定位也能通知，只是要等 30 秒后发送':
+      '定位逾時了，可以重試；不填定位也能通知，只是要等 30 秒後發送',
+    '拿不到位置（未授权或定位不可用）；不填定位也能通知，只是要等 30 秒后发送':
+      '拿不到位置（未授權或定位不可用）；不填定位也能通知，只是要等 30 秒後發送',
+    '二维码已失效，请联系车主。':
+      '二維碼已失效，請聯絡車主。',
+    '无效的二维码，请重新扫描。':
+      '無效的二維碼，請重新掃描。',
+    '车主已开启夜间免打扰，本次没有推送。':
+      '車主已開啟夜間免打擾，本次沒有推播。',
+    '提醒中...':
+      '提醒中...',
+    '🔔 再提醒车主一次':
+      '🔔 再提醒車主一次',
+    '🔔 立即通知车主':
+      '🔔 立即通知車主',
+    '暂时不能再提醒了':
+      '暫時不能再提醒了',
+    '提醒失败，请稍后重试':
+      '提醒失敗，請稍後重試',
+    '还剩 {n} 秒...':
+      '還剩 {n} 秒...',
+    '已填写 {n} 位':
+      '已填寫 {n} 位',
+    '车牌：':
+      '車牌：',
+    '⏱️ {n}分钟后可再次提交':
+      '⏱️ {n} 分鐘後可再次提交',
+    '车主设备未响应（推送超时）':
+      '車主裝置未回應（推播逾時）',
+    '车主没有可用的推送渠道':
+      '車主沒有可用的推播管道',
+    '推送渠道网络异常':
+      '推播管道網路異常',
+    '推送服务暂时出错（{code}）':
+      '推播服務暫時出錯（{code}）',
+    '推送渠道拒收（{code}，车主可能换了 Key）':
+      '推播管道拒收（{code}，車主可能換了 Key）',
+    '推送失败':
+      '推播失敗',
+    '生成挪车二维码':
+      '產生挪車二維碼',
+    '输入 Scan ID 或 Token，生成专属挪车码':
+      '輸入 Scan ID 或 Token，產生專屬挪車碼',
+    'Scan ID 或 Token':
+      'Scan ID 或 Token',
+    '粘贴 Token 或 Scan ID':
+      '貼上 Token 或 Scan ID',
+    '生成二维码':
+      '產生二維碼',
+    '下载二维码':
+      '下載二維碼',
+    '打印':
+      '列印',
+    '复制链接':
+      '複製連結',
+    '使用说明':
+      '使用說明',
+    '下载或打印':
+      '下載或列印',
+    '二维码，贴在车窗内侧':
+      '二維碼，貼在車窗內側',
+    '有人需要您挪车时，':
+      '有人需要您挪車時，',
+    '扫码':
+      '掃碼',
+    '选择情况并留言':
+      '選擇情況並留言',
+    '您会收到':
+      '您會收到',
+    'Bark 推送':
+      'Bark 推播',
+    '，显示挪车位置和原因':
+      '，顯示挪車位置和原因',
+    '文明停车，方便你我他':
+      '文明停車，方便你我他',
+    '还没有挪车码？去注册 →':
+      '還沒有挪車碼？去註冊 →',
+    '二维码 - 扫码挪车':
+      '二維碼 - 掃碼挪車',
+    '打印挪车码':
+      '列印挪車碼',
+    '打印挪车码 - 扫码挪车':
+      '列印挪車碼 - 掃碼挪車',
+    '尺寸用毫米排版，打印时不要勾选「适应页面」（缩放 100%）才是真实大小。':
+      '尺寸用毫米編排，列印時不要勾選「適應頁面」（縮放 100%）才是真實大小。',
+    '贴在车窗内侧：印刷面朝车外，从外面看方向是正的，不需要镜像。':
+      '貼在車窗內側：印刷面朝外，從外面看方向是正的，不需要鏡像。',
+    '二维码默认 Q 级纠错（遮挡 25% 仍可扫）；选圆点风格或中心图标会升到 H 级（30%）。四周留了静区，别往码上压字。':
+      '二維碼預設 Q 級糾錯（遮擋 25% 仍可掃）；選圓點風格或中心圖標會升到 H 級（30%）。四周留了靜區，別往碼上壓字。',
+    '版式':
+      '版式',
+    '配色':
+      '配色',
+    '二维码风格':
+      '二維碼風格',
+    '底纹':
+      '底紋',
+    '主标题':
+      '主標題',
+    '副标题':
+      '副標題',
+    '底部小字':
+      '底部小字',
+    '印上车主称呼':
+      '印上車主稱呼',
+    '加边框':
+      '加邊框',
+    '中心小车图标':
+      '中心小車圖標',
+    '下载 PNG（送打印店）':
+      '下載 PNG（送列印店）',
+    '预览':
+      '預覽',
+    '车窗小卡 60×80mm（推荐）':
+      '車窗小卡 60×80mm（推薦）',
+    '名片 90×54mm':
+      '名片 90×54mm',
+    '圆形贴 Ø50mm':
+      '圓形貼 Ø50mm',
+    'A4 九宫格（60×80mm × 9）':
+      'A4 九宮格（60×80mm × 9）',
+    'A4 名片拼版（90×54mm × 10）':
+      'A4 名片拼版（90×54mm × 10）',
+    '黑白（最省墨、对比最强）':
+      '黑白（最省墨、對比最強）',
+    '蓝色':
+      '藍色',
+    '绿色':
+      '綠色',
+    '橙色':
+      '橙色',
+    '青色':
+      '青色',
+    '紫色':
+      '紫色',
+    '经典方块（最稳）':
+      '經典方塊（最穩）',
+    '圆点（柔和，打印质量要求高）':
+      '圓點（柔和，列印品質要求高）',
+    '无':
+      '無',
+    '细点阵':
+      '細點陣',
+    '斜线':
+      '斜線',
+    '已导出 PNG：{w}×{h}mm（300dpi），请查看浏览器下载。':
+      '已匯出 PNG：{w}×{h}mm（300dpi），請查看瀏覽器下載。',
+    '导出失败：':
+      '匯出失敗：',
+    '渲染失败：':
+      '渲染失敗：',
+    '初始化失败：':
+      '初始化失敗：',
+    '缺少 scan_id / token —— 请先在「生成二维码」页面打开本页。':
+      '缺少 scan_id / token —— 請先在「產生二維碼」頁面開啟本頁。',
+    '二维码生成失败':
+      '二維碼產生失敗',
+    '⚠️ 已自动切到 H 级纠错（30%）：圆点 / 中心图标会占用容错余量。请用激光或高质量喷墨打印，别缩小、别糊。':
+      '⚠️ 已自動切到 H 級糾錯（30%）：圓點 / 中心圖標會佔用容錯餘量。請用雷射或高品質噴墨列印，別縮小、別糊。',
+    '请输入 Scan ID 或 Token':
+      '請輸入 Scan ID 或 Token',
+    '不存在？请前往注册':
+      '不存在？請前往註冊',
+    '先点「生成二维码」，再复制链接':
+      '先點「產生二維碼」，再複製連結',
+    '此浏览器不支持自动复制，请长按二维码下方链接手动选中复制':
+      '此瀏覽器不支援自動複製，請長按二維碼下方連結手動選取複製',
+    '复制失败（浏览器拒绝了剪贴板权限），请长按链接手动选中复制':
+      '複製失敗（瀏覽器拒絕了剪貼簿權限），請長按連結手動選取複製',
+    '已复制':
+      '已複製',
+    '挪车码':
+      '挪車碼',
+    '还没有 Token 可复制：先点「注册并生成二维码」':
+      '還沒有 Token 可複製：先點「註冊並產生二維碼」',
+    '此浏览器不支持自动复制，请长按 Token 手动选中复制':
+      '此瀏覽器不支援自動複製，請長按 Token 手動選取複製',
+    '复制失败（浏览器拒绝了剪贴板权限），请长按 Token 手动选中复制':
+      '複製失敗（瀏覽器拒絕了剪貼簿權限），請長按 Token 手動選取複製',
   };
 
   const EN = {
@@ -162,6 +507,179 @@
     '未送达': 'Not delivered',
     '最多保留最近 50 条。用来核对「谁找过我、我确认了没」。':
       'The 50 most recent alerts are kept. Useful to check who pinged you and whether you answered.',
+    // ── index.html / qr.html / print.html / app.js / common.js (batch K: landing pages i18n) ──
+    '扫码挪车': 'MoveCar',
+    '车主，这里有人需要挪车': 'Hello — someone needs you to move your car',
+    '扫码一键通知，无需拨打电话': 'Scan to notify — no phone call needed',
+    '请选择情况': "What's the situation?",
+    '小区': 'Residential',
+    '商场': 'Mall',
+    '路边': 'Roadside',
+    '出口': 'Exit',
+    '车库': 'Garage',
+    '医院/学校': 'Hospital / School',
+    '景区': 'Attraction',
+    '加油站': 'Gas station',
+    '其他': 'Other',
+    '堵住出口等紧急情况': 'Blocking an exit, urgent',
+    '影响他人停车': "Blocking someone's parking",
+    '轻微挡道': 'Slight obstruction',
+    '您的位置': 'Your location',
+    '可选 · 会告诉车主': 'Optional · shared with the owner',
+    '获取当前位置': 'Get current location',
+    '不填也能通知，只是要在 30 秒后才发送': 'Works without it — the alert is just sent 30 seconds later',
+    '可不填': 'Optional',
+    '新能源（8 位）': 'New-energy (8 chars)',
+    '请点击格子输入车牌号': 'Tap the boxes to type the plate',
+    '情况说明': "What's going on",
+    '必选': 'Required',
+    '堵住出口了，麻烦挪车': 'Blocking the exit — please move',
+    '占用我的车位了': "You're in my parking spot",
+    '挡住去路了': 'Blocking the way',
+    '临时挡道，请配合': 'Parked briefly — please help',
+    '通知车主挪车': 'Notify the owner',
+    '仍然立即通知（越过免打扰）': 'Notify anyway (skip quiet hours)',
+    '已通知车主': 'Owner notified',
+    '车主已收到推送通知，请稍候片刻': 'The owner got the alert — hang tight',
+    '返回': 'Back',
+    '等待发送': 'Waiting to send',
+    '为防止恶意骚扰，需等待 30 秒后才能发送通知': 'To prevent spam, alerts can only be sent after 30 seconds',
+    '秒后可发送': 's until you can send',
+    '立即通知车主': 'Notify now',
+    '返回修改': 'Edit',
+    '车主暂时无法挪车': "The owner can't move right now",
+    '车主回复暂时不便。若确实被挡住出不来，可以再提醒一次。': "The owner says they can't come right now. If you really are blocked, you can nudge once more.",
+    '再提醒车主一次': 'Nudge the owner once more',
+    '车主已确认': 'Owner confirmed',
+    '车主会尽快挪车，请稍候': 'The owner will move the car shortly',
+    '车主位置：': 'Owner location:',
+    '在地图上查看': 'Open in map',
+    '仅对中国大陆用户开放': 'Mainland China only',
+    '抱歉，本服务仅对中国大陆用户开放。': 'Sorry — this service is only available in mainland China.',
+    '请在大陆地区访问使用。': 'Please access it from mainland China.',
+    '重试': 'Retry',
+    '发送中...': 'Sending...',
+    '省份': 'Province',
+    '字母': 'Letters',
+    '数字': 'Digits',
+    '收起': 'Hide',
+    '删除': 'Delete',
+    '完成': 'Done',
+    '省': 'P',
+    '字': 'L',
+    '车牌虚拟键盘': 'Plate keyboard',
+    '车牌号，点击格子输入': 'Licence plate — tap a box to type',
+    '正在等车主确认…': 'Waiting for the owner to confirm...',
+    '等待发送...': 'Waiting to send...',
+    '正在等待...': 'Waiting...',
+    '可以发送了': 'Ready to send',
+    '已等待足够时间，现在可以发送通知': 'Enough time has passed — you can send now',
+    '已等待足够时间，请点击下方按钮通知车主': 'Enough time has passed — tap the button below to notify the owner',
+    '等待车主确认...': 'Waiting for the owner...',
+    '请稍候，车主确认后会通知您': "Hang tight — you'll be told once the owner confirms",
+    '已再次提醒车主': 'Nudged the owner again',
+    '发送失败：': 'Failed to send: ',
+    '请稍后重试': 'please try again',
+    '网络错误，请稍后重试': 'Network error — please try again',
+    '发送超时，请重试': 'Timed out — please try again',
+    '通知发送失败': 'The alert failed to send',
+    '，请稍后重试': ', please try again',
+    '请选择情况说明': "Pick what's going on",
+    '车牌号还没填完（不填也能通知；要清空请点键盘上的「删除」）': "The plate is incomplete (it's optional — clear it with Delete on the keyboard)",
+    '浏览器不支持定位功能': 'This browser has no geolocation',
+    '正在获取位置...': 'Getting location...',
+    '位置已获取': 'Location captured',
+    '重新获取位置': 'Get location again',
+    '定位超时了，可以重试；不填定位也能通知，只是要等 30 秒后发送': 'Location timed out — retry, or skip it (the alert then goes out 30 seconds later)',
+    '拿不到位置（未授权或定位不可用）；不填定位也能通知，只是要等 30 秒后发送': 'No location (permission denied or unavailable) — you can still notify without it; the alert then goes out 30 seconds later',
+    '二维码已失效，请联系车主。': 'This QR code is no longer valid — please contact the owner.',
+    '无效的二维码，请重新扫描。': 'Invalid QR code — please scan again.',
+    '车主已开启夜间免打扰，本次没有推送。': 'The owner has quiet hours on, so nothing was sent.',
+    '提醒中...': 'Nudging...',
+    '🔔 再提醒车主一次': '🔔 Nudge the owner',
+    '🔔 立即通知车主': '🔔 Notify now',
+    '暂时不能再提醒了': "You can't nudge again right now",
+    '提醒失败，请稍后重试': 'Nudge failed — please try again',
+    '还剩 {n} 秒...': '{n}s left...',
+    '已填写 {n} 位': 'Filled: {n}',
+    '车牌：': 'Plate: ',
+    '⏱️ {n}分钟后可再次提交': '⏱️ You can submit again in {n} min',
+    '车主设备未响应（推送超时）': "The owner's device didn't respond (push timed out)",
+    '车主没有可用的推送渠道': 'The owner has no push channel set up',
+    '推送渠道网络异常': 'Push channel network error',
+    '推送服务暂时出错（{code}）': 'Push service error ({code})',
+    '推送渠道拒收（{code}，车主可能换了 Key）': 'Rejected by the push channel ({code} — the owner may have changed the key)',
+    '推送失败': 'Push failed',
+    '生成挪车二维码': 'Create your move-car QR code',
+    '输入 Scan ID 或 Token，生成专属挪车码': 'Enter your Scan ID or token to generate your code',
+    'Scan ID 或 Token': 'Scan ID or token',
+    '粘贴 Token 或 Scan ID': 'Paste token or Scan ID',
+    '生成二维码': 'Generate',
+    '下载二维码': 'Download QR',
+    '打印': 'Print',
+    '复制链接': 'Copy link',
+    '使用说明': 'How it works',
+    '下载或打印': 'Download or print',
+    '二维码，贴在车窗内侧': 'the QR code and stick it inside the window',
+    '有人需要您挪车时，': 'When someone needs you to move,',
+    '扫码': 'they scan',
+    '选择情况并留言': 'pick the situation and leave a note',
+    '您会收到': 'You get a',
+    'Bark 推送': 'Bark push',
+    '，显示挪车位置和原因': 'with the location and reason',
+    '文明停车，方便你我他': 'Park considerately',
+    '还没有挪车码？去注册 →': 'No code yet? Sign up',
+    '二维码 - 扫码挪车': 'QR code - MoveCar',
+    '打印挪车码': 'Print your move-car card',
+    '打印挪车码 - 扫码挪车': 'Print - MoveCar',
+    '尺寸用毫米排版，打印时不要勾选「适应页面」（缩放 100%）才是真实大小。': 'Sizes are laid out in millimetres — when printing, do not tick "Fit to page" (100% scale) so it comes out at real size.',
+    '贴在车窗内侧：印刷面朝车外，从外面看方向是正的，不需要镜像。': 'Stick it on the inside of the window: printed side faces out, it reads correctly from outside — no mirroring needed.',
+    '二维码默认 Q 级纠错（遮挡 25% 仍可扫）；选圆点风格或中心图标会升到 H 级（30%）。四周留了静区，别往码上压字。': "The QR code defaults to error-correction level Q (still scannable when 25% covered); dot style or a centre icon raises it to level H (30%). A quiet zone is reserved — don't cover the code.",
+    '版式': 'Layout',
+    '配色': 'Colour',
+    '二维码风格': 'QR style',
+    '底纹': 'Pattern',
+    '主标题': 'Title',
+    '副标题': 'Subtitle',
+    '底部小字': 'Footer note',
+    '印上车主称呼': "Print the owner's name",
+    '加边框': 'Border',
+    '中心小车图标': 'Centre car icon',
+    '下载 PNG（送打印店）': 'Download PNG (for the print shop)',
+    '预览': 'Preview',
+    '车窗小卡 60×80mm（推荐）': 'Window card 60×80mm (recommended)',
+    '名片 90×54mm': 'Card 90×54mm',
+    '圆形贴 Ø50mm': 'Round sticker Ø50mm',
+    'A4 九宫格（60×80mm × 9）': 'A4 sheet (60×80mm × 9)',
+    'A4 名片拼版（90×54mm × 10）': 'A4 cards (90×54mm × 10)',
+    '黑白（最省墨、对比最强）': 'Black & white (least ink, best contrast)',
+    '蓝色': 'Blue',
+    '绿色': 'Green',
+    '橙色': 'Orange',
+    '青色': 'Teal',
+    '紫色': 'Purple',
+    '经典方块（最稳）': 'Classic squares (most reliable)',
+    '圆点（柔和，打印质量要求高）': 'Dots (softer, needs good printing)',
+    '无': 'None',
+    '细点阵': 'Fine dots',
+    '斜线': 'Stripes',
+    '已导出 PNG：{w}×{h}mm（300dpi），请查看浏览器下载。': 'PNG exported: {w}×{h}mm (300 dpi) — check your downloads.',
+    '导出失败：': 'Export failed: ',
+    '渲染失败：': 'Render failed: ',
+    '初始化失败：': 'Init failed: ',
+    '缺少 scan_id / token —— 请先在「生成二维码」页面打开本页。': 'Missing scan_id / token — open this page from the QR page.',
+    '二维码生成失败': 'Could not render the QR code',
+    '⚠️ 已自动切到 H 级纠错（30%）：圆点 / 中心图标会占用容错余量。请用激光或高质量喷墨打印，别缩小、别糊。': "⚠️ Switched to level H (30%) automatically: dots / centre icon eat into the error budget. Use a laser or good inkjet — don't shrink it or let it blur.",
+    '请输入 Scan ID 或 Token': 'Enter a Scan ID or token',
+    '不存在？请前往注册': 'Not found — please sign up',
+    '先点「生成二维码」，再复制链接': 'Generate the code first, then copy the link',
+    '此浏览器不支持自动复制，请长按二维码下方链接手动选中复制': "This browser can't copy automatically — long-press the link under the code and copy it manually",
+    '复制失败（浏览器拒绝了剪贴板权限），请长按链接手动选中复制': 'Copy failed (the browser blocked clipboard access) — long-press the link and copy it manually',
+    '已复制': 'Copied',
+    '挪车码': 'move-car code',
+    '还没有 Token 可复制：先点「注册并生成二维码」': 'No token yet — sign up first',
+    '此浏览器不支持自动复制，请长按 Token 手动选中复制': "This browser can't copy automatically — long-press the token and copy it manually",
+    '复制失败（浏览器拒绝了剪贴板权限），请长按 Token 手动选中复制': 'Copy failed (clipboard blocked) — long-press the token and copy it manually',
   };
 
   const DICT = {

@@ -117,13 +117,16 @@ describe('页面接线', () => {
   const page = (n) => readFileSync(new URL(`../public/${n}`, import.meta.url), 'utf8');
   const { api } = loadI18n();
 
-  it('register.html / confirm.html 都引了 i18n.js 并带切换容器', () => {
-    for (const name of ['register.html', 'confirm.html']) {
+  it('register / confirm / manage / index / qr / print 都引了 i18n.js 并带切换容器', () => {
+    for (const name of ['register.html', 'confirm.html', 'manage.html', 'index.html', 'qr.html', 'print.html']) {
       const html = page(name);
       expect(html, name).toContain('<script src="i18n.js"></script>');
       expect(html, name).toContain('data-lang-switch');
-      // i18n.js 必须在 common.js 之前加载（common.js 的 showErr 会调 MoveCarI18n.apply）
-      expect(html.indexOf('i18n.js'), name).toBeLessThan(html.indexOf('common.js'));
+      // 有 common.js 的页面：i18n.js 必须先加载（common.js 的 showErr / describeDelivery 要用它）
+      // print.html 只引 i18n.js（不引 common.js），所以只对两页都有的情况查顺序
+      if (html.includes('common.js')) {
+        expect(html.indexOf('i18n.js'), name).toBeLessThan(html.indexOf('common.js'));
+      }
     }
   });
 

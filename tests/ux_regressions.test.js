@@ -25,7 +25,8 @@ describe('扫码页（index.html + app.js）', () => {
   it('429/4xx 的真实原因要透出来（detail 优先，别只读 message）', () => {
     // 原来：同一个人短时间内再点提交 → 服务端回 {detail:"…请 119 秒后再试"}，
     // 页面只读 data.message ⇒ 显示「发送失败：请稍后重试」，用户只会反复点。
-    expect(app).toContain('data.detail || data.message || "请稍后重试"');
+    // 兜底那句现在要过字典（tx），所以断言跟着写成 tx("请稍后重试")
+    expect(app).toContain('data.detail || data.message || tx("请稍后重试")');
   });
 
   it('成功页「返回」要把 successView 一起收起来，冷却提示与按钮状态跟着走', () => {

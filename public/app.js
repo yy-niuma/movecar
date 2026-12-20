@@ -9,6 +9,23 @@ let currentUrgency = 'high';
 const savedMsg = '';
 let savedScenario = '小区';
 
+// ── 动态文案的多语言 ──────────────────────────────────────────────
+// i18n.js 是按「文本节点原文」精确匹配的：它把首次见到的文本记进 WeakMap，
+// 之后同一个节点被改成别的中文再 apply() 是翻不动的（会拿旧原文去查字典）。
+// 所以 JS 里拼的文案必须在**赋值那一刻**就翻：tx() / tpl()。
+/** 翻一段文案；没有 i18n.js（例如单测环境）就原样返回。 */
+function tx(s) {
+  const I = window.MoveCarI18n;
+  return I ? I.translateText(s, I.lang) : s;
+}
+
+/** 带占位符的文案：先整句翻译，再替换 {n} / {code} 这类占位符。 */
+function tpl(key, vars) {
+  let s = tx(key);
+  for (const k in vars) s = s.split('{' + k + '}').join(String(vars[k]));
+  return s;
+}
+
 // ── 车牌键盘数据 ──
 const PROVINCES = ['京','津','沪','渝','冀','豫','云','辽','黑','湘','皖','鲁','新','苏','浙','赣','鄂','桂','甘','晋','蒙','陕','吉','闽','贵','粤','青','藏','川','宁','琼'];
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'.split('');
@@ -271,13 +288,13 @@ function updatePlateHint() {
   const hint = document.getElementById('plateHint');
   const plate = getCarPlate();
   if (filled === 0) {
-    hint.textContent = '请点击格子输入车牌号';
+    hint.textContent = tx('请点击格子输入车牌号');
     hint.className = 'hint';
   } else if (filled < total) {
-    hint.textContent = '已填写 ' + filled + '/' + total + ' 位';
+    hint.textContent = tpl('已填写 {n} 位', { n: filled + '/' + total });
     hint.className = 'hint is-accent';
   } else {
-    hint.textContent = '车牌：' + plate;
+    hint.textContent = tx('车牌：') + plate;
     hint.className = 'hint is-ok';
   }
 }
@@ -308,7 +325,7 @@ document.querySelectorAll('.urgency-btn').forEach(btn => {
 });
 
 if (!scanId && !token) {
-  document.getElementById('msg').textContent = '无效的二维码，请重新扫描。';
+  document.getElementById('msg').textContent = tx('无效的二维码，请重新扫描。');
   document.getElementById('msg').className = 'msg err';
   document.getElementById('submitBtn').disabled = true;
 } else {
@@ -320,7 +337,7 @@ if (!scanId && !token) {
     : '/api/qr/' + encodeURIComponent(token);
   fetch(API_BASE + lookupEndpoint).then(r => r.json()).then(data => {
     if (scanId && data && data.valid === false) {
-      document.getElementById('msg').textContent = '二维码已失效，请联系车主。';
+      document.getElementById('msg').textContent = tx('二维码已失效，请联系车主。');
       document.getElementById('msg').className = 'msg err';
       document.getElementById('submitBtn').disabled = true;
     }
@@ -350,7 +367,7 @@ document.querySelectorAll('.scenario-btn').forEach(btn => {
 });
 
 function showTimeoutRetry() {
-  document.getElementById("loadingText").textContent = "发送超时，请重试";
+  document.getElementById("loadingText").textContent = tx("发送超时，请重试");
   document.getElementById("retryBtn").classList.add("show");
 }
 
@@ -391,29 +408,29 @@ function getLocation() {
   const btn = document.getElementById("getLocBtn");
   const hint = document.getElementById("locHint");
   if (!navigator.geolocation) {
-    showErr("浏览器不支持定位功能");
+    showErr(tx("浏览器不支持定位功能"));
     return;
   }
   if (btn.disabled) return;
   btn.disabled = true;
-  btn.textContent = "正在获取位置...";
-  hint.textContent = "正在获取位置...";
+  btn.textContent = tx("正在获取位置...");
+  hint.textContent = tx("正在获取位置...");
   hint.className = "hint";
   navigator.geolocation.getCurrentPosition(
     pos => {
       document.getElementById("userLat").value = pos.coords.latitude;
       document.getElementById("userLon").value = pos.coords.longitude;
-      hint.textContent = "位置已获取";
+      hint.textContent = tx("位置已获取");
       hint.className = "hint is-ok";
       btn.classList.add("success");
-      btn.textContent = "重新获取位置";
+      btn.textContent = tx("重新获取位置");
       btn.disabled = false;
     },
     err => {
       const timeout = err && err.code === 3;
       hint.textContent = timeout
-        ? "定位超时了，可以重试；不填定位也能通知，只是要等 30 秒后发送"
-        : "拿不到位置（未授权或定位不可用）；不填定位也能通知，只是要等 30 秒后发送";
+        ? tx("定位超时了，可以重试；不填定位也能通知，只是要等 30 秒后发送")
+        : tx("拿不到位置（未授权或定位不可用）；不填定位也能通知，只是要等 30 秒后发送");
       hint.className = "hint is-err";
       btn.textContent = "获取当前位置";
       btn.disabled = false;
@@ -428,13 +445,13 @@ function doSubmit() {
   const msg = document.getElementById("msg");
   msg.textContent = "";
   msg.className = "msg";
-  if (!selectedMsg) { showErr("请选择情况说明"); return; }
+  if (!selectedMsg) { showErr(tx("请选择情况说明")); return; }
   // ⚠️ 被挡车牌在服务端是可选项（car_plate 可空），页面原来却强制 7 位：
   // 现实中很多人真的没注意挡住自己的是哪辆车，被拦在这一步就直接放弃了。
   // 现在：可以不填；只填了一半才提示补齐。
   const carPlate = getCarPlate();
   if (carPlate && carPlate.length < 7) {
-    showErr("车牌号还没填完（不填也能通知；要清空请点键盘上的「删除」）");
+    showErr(tx("车牌号还没填完（不填也能通知；要清空请点键盘上的「删除」）"));
     return;
   }
   const userLat = parseFloat(document.getElementById("userLat").value) || 0;
@@ -443,7 +460,7 @@ function doSubmit() {
 }
 
 function doNotify(scenario, urgency, message, userLat, userLon, preempt) {
-  showLoading("发送中...");
+  showLoading(tx("发送中..."));
   submitController = new AbortController();
   const timeout = setTimeout(() => {
     submitController.abort();
@@ -468,27 +485,38 @@ function doNotify(scenario, urgency, message, userLat, userLon, preempt) {
     hideLoading();
     if (data.success) {
       document.getElementById("muteBypassBtn").style.display = "none";
-      if (data.pending_id && !userLat) { currentPendingId = data.pending_id; showWaitingCountdown(data.pending_id); }
-      else showSuccessView();
+      if (data.pending_id && !userLat) {
+        currentPendingId = data.pending_id;
+        showWaitingCountdown(data.pending_id);
+      } else if (data.pending_id) {
+        // ⚠️ 有定位这条快路径以前到「已通知车主」就结束了 —— 给了定位（体验更好）的人
+        // 反而看不到车主确认 / 拒绝。现在两条路都进等待态（pollOwnerConfirmation）。
+        currentPendingId = data.pending_id;
+        pendingId = data.pending_id;
+        showSuccessView();
+        waitOwnerConfirmation();
+      } else {
+        showSuccessView();
+      }
     } else if (data.muted) {
       showMuted(data);
     } else {
       // ⚠️ 4xx 的原因在 detail 里（cooldown / 限流 / 额度），429 也是 detail。
       // 原来只读 data.message ⇒ 真实原因被丢成「请稍后重试」，用户只会反复点。
-      showErr("发送失败：" + (data.detail || data.message || "请稍后重试"));
+      showErr(tx("发送失败：") + (data.detail || data.message || tx("请稍后重试")));
     }
   }).catch(err => {
     clearTimeout(timeout);
     hideLoading();
     if (err.name === "AbortError") showTimeoutRetry();
-    else showErr("网络错误，请稍后重试");
+    else showErr(tx("网络错误，请稍后重试"));
   });
 }
 
 // ── 车主开了夜间免打扰：如实告知 + 给一个「仍然立即通知」的紧急通道 ──
 function showMuted(data) {
   const el = document.getElementById("msg");
-  el.textContent = data.message || "车主已开启夜间免打扰，本次没有推送。";
+  el.textContent = data.message || tx("车主已开启夜间免打扰，本次没有推送。");
   el.className = "msg err";
   const btn = document.getElementById("muteBypassBtn");
   if (btn) btn.style.display = "block";
@@ -539,16 +567,13 @@ let pendingId = null;
 
 function showWaitingCountdown(nid) {
   pendingId = nid;
-  document.getElementById("formView").style.display = "none";
-  document.getElementById("confirmedView").style.display = "none";
-  document.getElementById("successView").style.display = "none";
-  document.getElementById("waitingView").style.display = "block";
+  showOnlyView("waitingView");
   document.getElementById("sendAfterCountdownBtn").style.display = "none";
   document.getElementById("countdownWrapper").style.display = "flex";
   document.getElementById("waitingIcon").textContent = "⏳";
-  document.getElementById("waitingTitle").textContent = "等待发送...";
+  document.getElementById("waitingTitle").textContent = tx("等待发送...");
   document.getElementById("waitingDesc").textContent = "为防止恶意骚扰，需等待 30 秒后才能发送通知";
-  document.getElementById("waitingTip").textContent = "正在等待...";
+  document.getElementById("waitingTip").textContent = tx("正在等待...");
   updateCountdownRing(30);
 
   // 开始本地倒计时，同时轮询服务端
@@ -556,8 +581,8 @@ function showWaitingCountdown(nid) {
     document.getElementById("sendAfterCountdownBtn").style.display = "block";
     document.getElementById("countdownWrapper").style.display = "none";
     document.getElementById("waitingIcon").textContent = "✅";
-    document.getElementById("waitingTitle").textContent = "可以发送了";
-    document.getElementById("waitingDesc").textContent = "已等待足够时间，现在可以发送通知";
+    document.getElementById("waitingTitle").textContent = tx("可以发送了");
+    document.getElementById("waitingDesc").textContent = tx("已等待足够时间，现在可以发送通知");
   });
 
   pollPendingStatus();
@@ -576,15 +601,15 @@ function pollPendingStatus() {
         if (remain > 0) {
           countdownSeconds = remain;
           updateCountdownRing(remain);
-          document.getElementById("waitingTip").textContent = "还剩 " + remain + " 秒...";
+          document.getElementById("waitingTip").textContent = tpl("还剩 {n} 秒...", { n: remain });
           return;
         }
         if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
         document.getElementById("countdownWrapper").style.display = "none";
         document.getElementById("sendAfterCountdownBtn").style.display = "block";
         document.getElementById("waitingIcon").textContent = "✅";
-        document.getElementById("waitingTitle").textContent = "可以发送了";
-        document.getElementById("waitingDesc").textContent = "已等待足够时间，请点击下方按钮通知车主";
+        document.getElementById("waitingTitle").textContent = tx("可以发送了");
+        document.getElementById("waitingDesc").textContent = tx("已等待足够时间，请点击下方按钮通知车主");
         document.getElementById("waitingTip").textContent = "";
         return;
       }
@@ -593,15 +618,15 @@ function pollPendingStatus() {
         document.getElementById("waitingView").style.display = "block";
         document.getElementById("countdownWrapper").style.display = "none";
         document.getElementById("waitingIcon").textContent = "🔄";
-        document.getElementById("waitingTitle").textContent = "等待车主确认...";
-        document.getElementById("waitingDesc").textContent = "请稍候，车主确认后会通知您";
+        document.getElementById("waitingTitle").textContent = tx("等待车主确认...");
+        document.getElementById("waitingDesc").textContent = tx("请稍候，车主确认后会通知您");
         pollOwnerConfirmation();
       } else if (data.status === "failed") {
         if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
         document.getElementById("waitingView").style.display = "none";
         document.getElementById("formView").style.display = "block";
         const why = describeDelivery(data.delivery);
-        showErr("通知发送失败" + (why ? "：" + why : "") + "，请稍后重试");
+        showErr(tx("通知发送失败") + (why ? "：" + why : "") + tx("，请稍后重试"));
       } else {
         if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
         document.getElementById("waitingView").style.display = "none";
@@ -609,6 +634,16 @@ function pollPendingStatus() {
       }
     })
     .catch(() => {});
+}
+
+/** 快路径（有定位）进等待态：在成功页上挂一句提示，并开始轮询车主确认。 */
+function waitOwnerConfirmation() {
+  const hint = document.getElementById("ownerPollHint");
+  if (hint) {
+    hint.textContent = tx("正在等车主确认…");
+    hint.style.display = "block";
+  }
+  pollOwnerConfirmation();
 }
 
 function pollOwnerConfirmation() {
@@ -625,9 +660,7 @@ function pollOwnerConfirmation() {
 
 /** 车主拒绝了：给一个「再提醒一次」的出口（服务端每条通知只允许一次，且吃 IP 冷却）。 */
 function showRejectedView() {
-  document.getElementById("waitingView").style.display = "none";
-  document.getElementById("formView").style.display = "none";
-  document.getElementById("rejectedView").style.display = "block";
+  showOnlyView("rejectedView");
   document.getElementById("nudgeTip").textContent = "";
   document.getElementById("nudgeBtn").disabled = false;
   document.getElementById("nudgeBtn").style.display = "block";
@@ -640,7 +673,7 @@ function doNudge() {
   const btn = document.getElementById("nudgeBtn");
   const tip = document.getElementById("nudgeTip");
   btn.disabled = true;
-  btn.textContent = "提醒中...";
+  btn.textContent = tx("提醒中...");
   fetch(API_BASE + "/api/notify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -648,35 +681,45 @@ function doNudge() {
   })
     .then(r => r.json().then(data => ({ ok: r.ok, status: r.status, data })))
     .then(({ ok, status, data }) => {
-      btn.textContent = "🔔 再提醒车主一次";
+      btn.textContent = tx("🔔 再提醒车主一次");
       if (ok && data.success) {
         btn.style.display = "none";
         document.getElementById("rejectedView").style.display = "none";
         document.getElementById("waitingView").style.display = "block";
         document.getElementById("waitingIcon").textContent = "🔄";
-        document.getElementById("waitingTitle").textContent = "已再次提醒车主";
-        document.getElementById("waitingDesc").textContent = "请稍候，车主确认后会通知您";
+        document.getElementById("waitingTitle").textContent = tx("已再次提醒车主");
+        document.getElementById("waitingDesc").textContent = tx("请稍候，车主确认后会通知您");
         document.getElementById("waitingTip").textContent = "";
         pollOwnerConfirmation();
       } else if (status === 429) {
         btn.style.display = "none";
-        tip.textContent = data.detail || "暂时不能再提醒了";
+        tip.textContent = data.detail || tx("暂时不能再提醒了");
       } else {
         btn.disabled = false;
-        tip.textContent = data.detail || "提醒失败，请稍后重试";
+        tip.textContent = data.detail || tx("提醒失败，请稍后重试");
       }
     })
     .catch(() => {
       btn.disabled = false;
-      btn.textContent = "🔔 再提醒车主一次";
-      tip.textContent = "网络错误，请稍后重试";
+      btn.textContent = tx("🔔 再提醒车主一次");
+      tip.textContent = tx("网络错误，请稍后重试");
     });
+}
+
+/** 只留一个视图可见（视图 id 见 index.html）。 */
+const ALL_VIEWS = ["formView", "successView", "waitingView", "rejectedView", "confirmedView"];
+
+function showOnlyView(id) {
+  for (const v of ALL_VIEWS) {
+    const el = document.getElementById(v);
+    if (el) el.style.display = v === id ? "block" : "none";
+  }
 }
 
 function showConfirmedView(data) {
   if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
-  document.getElementById("waitingView").style.display = "none";
-  document.getElementById("confirmedView").style.display = "block";
+  // ⚠️ 原来只藏了 waitingView：从成功页轮询过来时 successView 会叠在 confirmedView 上（实测两个都 block）
+  showOnlyView("confirmedView");
   if (data.requester_lat && data.requester_lon) {
     const link = document.getElementById("ownerMapLink");
     link.href = "https://maps.apple.com/?q=&ll=" + data.requester_lat + "," + data.requester_lon;
@@ -704,7 +747,7 @@ function renderCooldown() {
   const tip = document.getElementById("cooldownTip");
   const formTip = document.getElementById("cooldownFormTip");
   const submitBtn = document.getElementById("submitBtn");
-  const text = cooldownLeft > 0 ? "⏱️ " + Math.ceil(cooldownLeft / 60) + "分钟后可再次提交" : "";
+  const text = cooldownLeft > 0 ? tpl("⏱️ {n}分钟后可再次提交", { n: Math.ceil(cooldownLeft / 60) }) : "";
   if (tip) {
     tip.textContent = text;
     tip.style.display = cooldownLeft > 0 ? "block" : "none";
@@ -733,10 +776,9 @@ function startCooldown(seconds) {
 
 function showSuccessView() {
   if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
-  document.getElementById("formView").style.display = "none";
-  document.getElementById("waitingView").style.display = "none";
-  document.getElementById("confirmedView").style.display = "none";
-  document.getElementById("successView").style.display = "block";
+  showOnlyView("successView");
+  const pollHint = document.getElementById("ownerPollHint");
+  if (pollHint && !pendingId) pollHint.style.display = "none";
   focusView("successView");
   const backBtn = document.getElementById("backToFormBtn");
   backBtn.style.display = "inline-block";
@@ -756,7 +798,7 @@ function doSendAfterCountdown() {
   if (!pendingId) return;
   const btn = document.getElementById("sendAfterCountdownBtn");
   btn.disabled = true;
-  btn.textContent = "发送中...";
+  btn.textContent = tx("发送中...");
   fetch(API_BASE + "/api/notify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -765,25 +807,25 @@ function doSendAfterCountdown() {
     .then(r => r.json().then(data => ({ ok: r.ok, status: r.status, data })))
     .then(({ ok, status, data }) => {
       btn.disabled = false;
-      btn.textContent = "🔔 立即通知车主";
+      btn.textContent = tx("🔔 立即通知车主");
       if (ok && data.success) {
         btn.style.display = "none";
         document.getElementById("countdownWrapper").style.display = "none";
         document.getElementById("waitingIcon").textContent = "🔄";
-        document.getElementById("waitingTitle").textContent = "等待车主确认...";
-        document.getElementById("waitingDesc").textContent = "请稍候，车主确认后会通知您";
+        document.getElementById("waitingTitle").textContent = tx("等待车主确认...");
+        document.getElementById("waitingDesc").textContent = tx("请稍候，车主确认后会通知您");
         document.getElementById("waitingTip").textContent = "";
         pollOwnerConfirmation();
       } else if (status === 429) {
         document.getElementById("waitingTip").textContent = data.detail || "还需稍等片刻";
       } else {
-        showErr("发送失败：" + (data.detail || data.message || "请稍后重试"));
+        showErr(tx("发送失败：") + (data.detail || data.message || tx("请稍后重试")));
       }
     })
     .catch(() => {
       btn.disabled = false;
-      btn.textContent = "🔔 立即通知车主";
-      showErr("网络错误，请稍后重试");
+      btn.textContent = tx("🔔 立即通知车主");
+      showErr(tx("网络错误，请稍后重试"));
     });
 }
 

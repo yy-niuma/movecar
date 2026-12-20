@@ -24,6 +24,7 @@
 
   <!-- 表单视图 -->
   <div id="formView">
+    <div class="lang-row"><div class="lang-switch" data-lang-switch></div></div>
     <header class="page-head">
       <h1>车主，这里有人需要挪车</h1>
       <p class="sub">扫码一键通知，无需拨打电话</p>
@@ -138,6 +139,8 @@
     <div class="state-icon ok">✓</div>
     <h2 class="state-title">已通知车主</h2>
     <p class="state-desc">车主已收到推送通知，请稍候片刻</p>
+    <!-- 有定位这条快路径以前到这就结束了；现在也轮询车主确认（见 pollOwnerConfirmation） -->
+    <p class="hint" id="ownerPollHint" style="display:none;">正在等车主确认…</p>
     <p class="cooldown-tip" id="cooldownTip" style="display:none;"></p>
     <button type="button" class="btn btn-ghost" id="backToFormBtn" style="margin-top:16px;display:none;">返回</button>
   </div>
@@ -187,6 +190,7 @@
 
 <p class="foot-link"><a href="privacy.html">隐私说明：我们存了什么、存多久</a></p>
 
+<script src="i18n.js"></script>
 <script src="common.js"></script>
 <script src="app.js"></script>
 </body>

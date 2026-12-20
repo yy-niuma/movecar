@@ -74,22 +74,31 @@ function showOk(text) {
 /**
  * 把服务端给的原因码翻成普通话（扫码的人看得懂的那种）。
  * 服务端只回原因码（timeout / no_channel / http_500 / failed），不暴露渠道类型。
+ * 这些句子是 JS 拼的，所以要自己过一遍 i18n（common.js 不依赖 app.js 里的 tx，
+ * 它也被 qr / register / manage 页加载，那些页没有 app.js）。
  */
+function dlText(key, vars) {
+  const I = window.MoveCarI18n;
+  let s = I ? I.translateText(key, I.lang) : key;
+  for (const k in vars || {}) s = s.split('{' + k + '}').join(String(vars[k]));
+  return s;
+}
+
 function describeDelivery(delivery) {
   const reasons = (delivery && delivery.reasons) || [];
   if (!reasons.length) return '';
   return reasons
     .map((r) => {
-      if (r === 'timeout') return '车主设备未响应（推送超时）';
-      if (r === 'no_channel') return '车主没有可用的推送渠道';
-      if (r === 'failed') return '推送渠道网络异常';
+      if (r === 'timeout') return dlText('车主设备未响应（推送超时）');
+      if (r === 'no_channel') return dlText('车主没有可用的推送渠道');
+      if (r === 'failed') return dlText('推送渠道网络异常');
       const m = /^http_(\d{3})$/.exec(r);
       if (m) {
         return Number(m[1]) >= 500
-          ? '推送服务暂时出错（' + m[1] + '）'
-          : '推送渠道拒收（' + m[1] + '，车主可能换了 Key）';
+          ? dlText('推送服务暂时出错（{code}）', { code: m[1] })
+          : dlText('推送渠道拒收（{code}，车主可能换了 Key）', { code: m[1] });
       }
-      return '推送失败';
+      return dlText('推送失败');
     })
     .join('；');
 }

@@ -8,6 +8,7 @@
 </head>
 <body>
 <div class="card">
+  <div class="lang-row"><div class="lang-switch" data-lang-switch></div></div>
   <header class="page-head page-head--center">
     <h1>生成挪车二维码</h1>
     <p class="sub">输入 Scan ID 或 Token，生成专属挪车码</p>
@@ -49,9 +50,15 @@
 <p class="foot-link"><a href="register.html">还没有挪车码？去注册 →</a></p>
 
 <script src="vendor/qrcode.min.js"></script>
+<script src="i18n.js"></script>
 <script src="common.js"></script>
 <script>
 const API_BASE = ''; // 同源部署（Worker Assets）：用相对路径，不再硬编码域名
+// 动态文案的多语言（i18n.js 只翻文本节点原文，JS 拼的句子要自己过字典）
+function i18nT(s) {
+  const I = window.MoveCarI18n;
+  return I ? I.translateText(s, I.lang) : s;
+}
 // 自动从 URL 读取 scan_id，或 token（两种入口都支持）
 const urlParams = new URLSearchParams(window.location.search);
 const autoScanId = urlParams.get('scan_id');
@@ -94,7 +101,7 @@ document.getElementById('genBtn').addEventListener('click', async () => {
   const input = document.getElementById('tokenInput').value.trim();
   const msgEl = document.getElementById('msg');
   const qrArea = document.getElementById('qrArea');
-  if (!input) { showErr('请输入 Scan ID 或 Token'); return; }
+  if (!input) { showErr(i18nT('请输入 Scan ID 或 Token')); return; }
   msgEl.textContent = '';
   msgEl.className = 'msg';
   try {
@@ -112,7 +119,7 @@ document.getElementById('genBtn').addEventListener('click', async () => {
 
     if (!scanId) {
       const resp2 = await fetch(API_BASE + `/api/qr/${input}`);
-      if (!resp2.ok) { showErr('不存在？请前往注册'); return; }
+      if (!resp2.ok) { showErr(i18nT('不存在？请前往注册')); return; }
       const info2 = await resp2.json();
       ownerName = info2.name || '';
       scanId = '';
@@ -140,14 +147,14 @@ document.getElementById('genBtn').addEventListener('click', async () => {
     });
 
     const badge = document.getElementById('ownerBadge');
-    badge.textContent = `${owner.name} · 挪车码`;
+    badge.textContent = `${owner.name} · ${i18nT('挪车码')}`;
 
     qrArea.style.display = 'block';
     // 生成后把「生成二维码」降级成次要按钮（同屏两个实心蓝按钮会抢焦点）
     genBtn.classList.remove('btn-primary');
     genBtn.classList.add('btn-ghost');
   } catch {
-    showErr('网络错误，请稍后重试');
+    showErr(i18nT('网络错误，请稍后重试'));
   }
 });
 
@@ -169,19 +176,19 @@ document.getElementById('printBtn').addEventListener('click', () => {
 });
 
 document.getElementById('copyUrlBtn').addEventListener('click', () => {
-  if (!currentUrl) { showErr('先点「生成二维码」，再复制链接'); return; }
+  if (!currentUrl) { showErr(i18nT('先点「生成二维码」，再复制链接')); return; }
   const btn = document.getElementById('copyUrlBtn');
   // ⚠️ 原来只写了成功分支，没有 .catch、也没处理「没有 clipboard」：
   // 剪贴板权限被拒 / 非安全上下文时按钮点了毫无反应。
   if (!navigator.clipboard) {
-    showErr('此浏览器不支持自动复制，请长按二维码下方链接手动选中复制');
+    showErr(i18nT('此浏览器不支持自动复制，请长按二维码下方链接手动选中复制'));
     return;
   }
   navigator.clipboard.writeText(currentUrl).then(() => {
-    btn.textContent = '已复制';
-    setTimeout(() => btn.textContent = '复制链接', 1500);
+    btn.textContent = i18nT('已复制');
+    setTimeout(() => btn.textContent = i18nT('复制链接'), 1500);
   }).catch(() => {
-    showErr('复制失败（浏览器拒绝了剪贴板权限），请长按链接手动选中复制');
+    showErr(i18nT('复制失败（浏览器拒绝了剪贴板权限），请长按链接手动选中复制'));
   });
 });
 </script>

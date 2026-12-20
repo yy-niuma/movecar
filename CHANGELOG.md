@@ -1,5 +1,38 @@
 # 更新日志
 
+## 1.7.0（2026-12-20）
+
+批次 K：扫码落地页多语言（走查第 18 条）+ 给定位的路径也等车主确认（第 13 条）+ 共享出口场景的限流调参建议（第 20 条）。
+
+- **三张落地页接上多语言**（`index.html` / `qr.html` / `print.html`）：都挂 `i18n.js` + 语言切换按钮，
+  字典从 63 条扩到 **225 条**（新增 162 条：场景 / 紧急度 / 留言按钮、车牌提示、等待·确认·拒绝三个状态、
+  二维码页与打印页的说明与选项、`describeDelivery` 的失败原因）。繁體 + EN 两份 key 集合仍完全一致，
+  EN 无中文残留（`tests/i18n.test.js` 钉住）。实测 `?lang=en` 时 index 页可见文本只剩两个语言按钮是中文。
+- **两条硬约束（实测踩出来的，都写进了 features.md）**：
+  1. **JS 拼的文案必须在赋值那一刻翻** —— i18n 把「首次见到的原文」记在 WeakMap 里，节点被改成别的中文后
+     再 `apply()` 会拿旧原文查字典（原文不动或翻错）。所以新增 `tx()` / `tpl()`（app.js）、
+     `dlText()`（common.js）、`i18nT()` / `i18nTpl()`（print / qr）。
+  2. **整句必须是一个文本节点** —— 打印页那段说明原来被 `<strong>` 切成 6 段碎片，英文语序拼不回去，
+     已改成 `<span>` 整句 + `<br>`（`print.test.js` 的断言同步调整）。
+- **给定位的路径也等车主确认**：原来 `if (data.pending_id && !userLat) 等待并轮询 else 直接成功页`
+  —— 给了定位（体验更好的那条路）反而看不到车主确认 / 拒绝。现在两条路都进等待态：
+  成功页显示「正在等车主确认…」并轮询 `/api/status/{id}`，确认 → 「车主已确认」，拒绝 → 「车主暂时无法挪车」+ 再提醒。
+  实测（真浏览器 + 服务端 `/api/confirm`）：定位提交后 3s 内成功页 + 提示位可见，确认后 7s 内自动切到 confirmedView；
+  拒绝路径同样切到 rejectedView（EN 下文案是 `The owner can't move right now`）。
+- **顺带修掉同一类视图 bug**：`showConfirmedView` / `showRejectedView` 又漏藏 `successView`
+  （实测 confirmedView 与 successView 同时 `display:block`，和批次 I 的「返回后两个视图叠住」同源）。
+  新增 `showOnlyView(id)` 统一收口五个视图，四个切换点全部改走它，并加源码断言。
+- **限流调参（文档收尾）**：所有阈值本来就是环境变量（`MAX_PER_HOUR_PER_IP` / `MAX_REGISTER_PER_HOUR_PER_IP` /
+  `REQUESTER_COOLDOWN_MS` / `MAX_SCAN_PER_HOUR_PER_IP`），缺的是「共享出口该怎么设」。
+  `docs/config.md` 补了一张按部署场景的推荐取值表（小区 20/5/300s、写字楼与商场 60/20/60s、
+  CGNAT 120/40/30s + 读接口 480、自用 5/2/600s），并写明上限仍受 `LIMITS` 与 KV 免费额度约束。
+  roadmap 那条改成「按车主维度的限额」（真按车主限流仍未做）。
+- **测试**：新增 `tests/batch_k.test.js`（9 条）；`i18n.test.js` 的页面接线扩到六个页面 +
+  print.html 没有 common.js 时不查脚本顺序；总数 229 → 238。
+- **验证**：`npm run lint` 0；`npm test` **24 files / 238 passed**；覆盖率 Lines 100% · Branch 92.43% ·
+  Funcs 99.19%（门槛不变）；`node scripts/e2e-smoke.mjs` 16/16（`/api/health` 报 1.7.0）；
+  真浏览器 390×844 复验 `?lang=en` / `?lang=zh-Hant` 三页 + 定位提交→确认→拒绝全链路。
+
 ## 1.6.0（2026-12-20）
 
 批次 J：把「车主看不到的信息」补齐 —— 上一批走查里价值最高的三条（roadmap 候选的 14 / 15 / 16）。

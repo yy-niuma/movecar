@@ -91,11 +91,13 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="lang-row no-print"><div class="lang-switch" data-lang-switch></div></div>
   <h1>打印挪车码</h1>
+  <!-- 整句一个文本节点：i18n 是按文本节点精确匹配的，句子被 <strong> 切开就没法整句翻译 -->
   <p class="lead">
-    尺寸用毫米排版，打印时<strong>不要勾选「适应页面」</strong>（缩放 100%）才是真实大小。
-    贴在<strong>车窗内侧</strong>：印刷面朝车外，从外面看方向是正的，不需要镜像。
-    二维码默认 <strong>Q 级纠错</strong>（遮挡 25% 仍可扫）；选圆点风格或中心图标会升到 <strong>H 级（30%）</strong>。四周留了静区，别往码上压字。
+    <span>尺寸用毫米排版，打印时不要勾选「适应页面」（缩放 100%）才是真实大小。</span><br>
+    <span>贴在车窗内侧：印刷面朝车外，从外面看方向是正的，不需要镜像。</span><br>
+    <span>二维码默认 Q 级纠错（遮挡 25% 仍可扫）；选圆点风格或中心图标会升到 H 级（30%）。四周留了静区，别往码上压字。</span>
   </p>
 
   <div class="cols">
@@ -174,8 +176,19 @@
 </div>
 
 <script src="vendor/qrcode.min.js"></script>
+<script src="i18n.js"></script>
 <script>
 const API_BASE = ''; // 同源部署（Worker Assets）
+// 动态文案的多语言：i18n.js 只翻「文本节点原文」，JS 里拼的句子必须自己过字典
+function i18nT(s) {
+  const I = window.MoveCarI18n;
+  return I ? I.translateText(s, I.lang) : s;
+}
+function i18nTpl(key, vars) {
+  let s = i18nT(key);
+  for (const k in vars || {}) s = s.split('{' + k + '}').join(String(vars[k]));
+  return s;
+}
 const params = new URLSearchParams(window.location.search);
 const scanId = (params.get('scan_id') || '').trim();
 const token = (params.get('token') || '').trim();
@@ -348,7 +361,7 @@ async function render() {
 
   const key = qrKey();
   if (!qrCache[key]) qrCache[key] = renderQr();
-  if (!qrCache[key]) throw new Error('二维码生成失败');
+  if (!qrCache[key]) throw new Error(i18nT('二维码生成失败'));
 
   sheet.className = L.page === 'A4' ? 'sheet-a4' : '';
   sheet.style.gridTemplateColumns = `repeat(${L.cols}, ${L.w}mm)`;
@@ -485,7 +498,7 @@ function setMsg(text) { el('msg').textContent = text || ''; }
 
 async function boot() {
   if (!scanId && !token) {
-    setMsg('缺少 scan_id / token —— 请先在「生成二维码」页面打开本页。');
+    setMsg(i18nT('缺少 scan_id / token —— 请先在「生成二维码」页面打开本页。'));
     return;
   }
   state.title = el('title').value;
@@ -500,7 +513,7 @@ async function boot() {
   if (!state.ownerName) el('showOwner').disabled = true;
 }
 
-const rerender = async () => { try { await render(); } catch (e) { setMsg('渲染失败：' + e.message); } };
+const rerender = async () => { try { await render(); } catch (e) { setMsg(i18nT('渲染失败：') + e.message); } };
 
 el('layout').addEventListener('change', () => { state.layout = el('layout').value; rerender(); });
 el('qrStyle').addEventListener('change', () => { state.qrStyle = el('qrStyle').value; updateEccHint(); rerender(); });
@@ -511,7 +524,7 @@ el('logo').addEventListener('change', () => { state.logo = el('logo').checked; u
 function updateEccHint() {
   const risky = state.qrStyle === 'dots' || state.logo;
   el('eccHint').textContent = risky
-    ? '⚠️ 已自动切到 H 级纠错（30%）：圆点 / 中心图标会占用容错余量。请用激光或高质量喷墨打印，别缩小、别糊。'
+    ? i18nT('⚠️ 已自动切到 H 级纠错（30%）：圆点 / 中心图标会占用容错余量。请用激光或高质量喷墨打印，别缩小、别糊。')
     : '';
 }
 el('theme').addEventListener('change', () => { state.theme = el('theme').value; rerender(); });
@@ -525,13 +538,13 @@ el('pngBtn').addEventListener('click', () => {
   const L = currentLayout();
   try {
     downloadPng();
-    setMsg(`已导出 PNG：${L.w}×${L.h}mm（300dpi），请查看浏览器下载。`);
+    setMsg(i18nTpl('已导出 PNG：{w}×{h}mm（300dpi），请查看浏览器下载。', { w: L.w, h: L.h }));
   } catch (e) {
-    setMsg('导出失败：' + e.message);
+    setMsg(i18nT('导出失败：') + e.message);
   }
 });
 
-boot().catch((e) => setMsg('初始化失败：' + e.message));
+boot().catch((e) => setMsg(i18nT('初始化失败：') + e.message));
 </script>
 </body>
 </html>

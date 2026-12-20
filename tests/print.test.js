@@ -82,7 +82,8 @@ describe('打印页：60×80mm 小卡 + 美化', () => {
     expect(printHtml).toContain('ctx.drawImage(canvas, qx, pad, qrPx, qrPx);');
     // 导出（成功或失败）都要给用户一句话，原来成功时什么都不说
     expect(printHtml).toContain('已导出 PNG：');
-    expect(printHtml).toContain("setMsg('导出失败：' + e.message)");
+    // 导出失败提示现在是 i18nT('导出失败：') + e.message（文案要过字典）
+    expect(printHtml).toContain("setMsg(i18nT('导出失败：') + e.message)");
   });
 
   it('尺寸全部用 mm 排版，@page 按版式切换（单卡实际毫米 / 拼版 A4）', () => {
