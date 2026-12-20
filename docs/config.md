@@ -25,7 +25,7 @@
 | `ALLOWED_ORIGINS` | 空 | 跨域白名单，逗号分隔；留空 = 只允许同源 |
 | `ALLOWED_COUNTRIES` | `CN,HK,MO` | 地域门禁白名单（看 `CF-IPCountry`；不含台湾）|
 | `GEO_GATE` | `on` | 置 `off` 关闭地域门禁（本地调试用）|
-| `APP_VERSION` | `1.5.1` | `/api/health` 回报的版本号（一般不用手配）|
+| `APP_VERSION` | `1.6.0` | `/api/health` 回报的版本号（一般不用手配）|
 
 绑定（不是环境变量，在 `wrangler.jsonc` 里）：
 

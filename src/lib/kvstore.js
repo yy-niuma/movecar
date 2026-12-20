@@ -180,6 +180,23 @@ export class KVStore {
     await this.kv.put(KEYS.history(token), JSON.stringify(list));
   }
 
+  /**
+   * 确认 / 拒绝之后把历史里那一条的状态改过来。
+   *
+   * 历史行原来是「推送那一刻」的快照（status 恒为 pending / failed），车主确认之后
+   * 自己的历史里还写着「待确认」—— 管理页把列表摆出来之前必须先补这一步，
+   * 否则车主看着自己的列表会以为没人理他。
+   */
+  async updateHistoryStatus(token, id, status) {
+    const list = await this.getHistory(token);
+    const item = list.find((r) => r && r.id === id);
+    if (!item) return false;
+    if (item.status === status) return true;
+    item.status = status;
+    await this.kv.put(KEYS.history(token), JSON.stringify(list));
+    return true;
+  }
+
   async deleteHistory(token) {
     await this.kv.delete(KEYS.history(token));
   }

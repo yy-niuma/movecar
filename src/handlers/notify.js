@@ -57,15 +57,21 @@ function mutedResponse(ctx, mute, nowMs) {
   );
 }
 
+/**
+ * 紧急度徽标：三档在推送标题上就要能一眼分清。
+ * 原来三档只体现在 Bark 的 sound 上，通知标题和正文一模一样 —— 手机静音或在通知中心里看时毫无区别。
+ */
+const URGENCY_MARK = { critical: '🔴紧急 ', high: '🟠重要 ', warning: '🔵轻微 ' };
+
 /** 真正投递 + 落库 + 记历史。返回 {ok, status, results}。 */
 async function deliver(ctx, { owner, scenario, urgency, message, car_plate, lat, lon, notifId, confirmKey, submittedAt, nudgeCount = 0, isNudge = false, preempt = false }) {
   const { cfg, store, fetchImpl } = ctx;
   const locationInfo = await locationLine(lat, lon, cfg, fetchImpl, ctx.nowMs);
   const link = confirmLink(ctx, confirmKey);
   // 越过夜间免打扰的紧急通知：标题前缀换掉，车主一眼能分出来（这是什么、为什么会响）
-  const title = `${preempt ? '🌙⚠️ ' : '🔔 '}${scenario}${isNudge ? '（再次提醒）' : ''}${
-    preempt ? '（越过免打扰）' : ''
-  }`;
+  const title = `${preempt ? '🌙⚠️ ' : ''}${URGENCY_MARK[urgency] || ''}🔔 ${scenario}${
+    isNudge ? '（再次提醒）' : ''
+  }${preempt ? '（越过免打扰）' : ''}`;
   const body =
     `${car_plate ? `被挡:${car_plate}\n` : ''}${locationInfo}` +
     `请确认是否能够挪车\n\n确认码: ${confirmKey}\n链接: ${link}`;

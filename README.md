@@ -1,7 +1,7 @@
 # MoveCar · 扫码挪车
 
 [![CI](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml/badge.svg)](https://github.com/yy-niuma/movecar/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-221%20passed-brightgreen)](tests/)
+[![tests](https://img.shields.io/badge/tests-229%20passed-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 扫车窗上的二维码，就能通知车主挪车。**零服务器、零成本、零账号** —— 不收集手机号，
@@ -29,7 +29,7 @@
 ```bash
 git clone https://github.com/yy-niuma/movecar.git && cd movecar
 npm ci
-npm test                                       # 221 条单测，十几秒，不发外网
+npm test                                       # 229 条单测，十几秒，不发外网
 npm run lint
 npx --yes wrangler@4 dev --var GEO_GATE:off     # 本地起 workerd；关掉地域门禁
 ```
@@ -55,7 +55,7 @@ npx --yes wrangler@4 deploy
 | 后端 | 单 Worker（ES module）+ Workers Static Assets，前端同源，无需配 API 域名 |
 | 存储 | Cloudflare KV（绑定名 `SCAN_KV`）；一次带定位的通知 = 4 次 KV 写 |
 | 推送 | Bark（iOS）+ 任意 https Webhook（ntfy / 自建机器人 / 企业微信机器人 …）|
-| 测试 | Vitest，内存 KV + 假 fetch，不发外网、不装 workerd；221 条十几秒跑完；覆盖率门槛 lines/statements/functions ≥ 95%、branches ≥ 85%（只统计 `src/`）|
+| 测试 | Vitest，内存 KV + 假 fetch，不发外网、不装 workerd；229 条十几秒跑完；覆盖率门槛 lines/statements/functions ≥ 95%、branches ≥ 85%（只统计 `src/`）|
 | 端到端 | `scripts/e2e-smoke.mjs` 真起 `wrangler dev`（workerd）+ 本地假 Bark，16 项，CI 里有独立 `e2e` job |
 
 ## 目录结构
@@ -67,7 +67,7 @@ src/
   handlers/         register · notify · status · confirm · history · scan · owner
   lib/              config · kvstore · validate · mute · ratelimit · channels · geocode · ids · http · stats · memlimit
 public/             静态页 index/register/confirm/qr/print/manage/privacy + app.js · common.js · i18n.js · style.css · vendor/
-tests/              221 条单测（内存 KV + 假 fetch）
+tests/              229 条单测（内存 KV + 假 fetch）
 scripts/            e2e-smoke.mjs（端到端冒烟）
 docs/               features · api · config · stats · deploy · roadmap
 ```

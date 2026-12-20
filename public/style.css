@@ -1069,6 +1069,93 @@ body.keyboard-open {
   word-break: break-word;
 }
 
+/* 紧急程度徽标（确认页）：沿用扫码页三档的语义色 */
+.urgency-badge {
+  padding: 2px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  font-size: 13px;
+}
+
+.urgency-badge.is-critical {
+  color: var(--danger);
+  background: var(--danger-weak);
+  border-color: var(--danger-line);
+}
+
+.urgency-badge.is-high {
+  color: var(--warn);
+  background: var(--warn-weak);
+  border-color: var(--warn-line);
+}
+
+.urgency-badge.is-warning {
+  color: var(--ok);
+  background: var(--ok-weak);
+  border-color: var(--ok-line);
+}
+
+/* ── 管理页：最近通知列表 ── */
+.section-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.history-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+}
+
+.history-time {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-main {
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.history-status {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.history-status.is-pending {
+  color: var(--accent);
+}
+
+.history-status.is-confirmed {
+  color: var(--ok);
+}
+
+.history-status.is-rejected,
+.history-status.is-failed {
+  color: var(--danger);
+}
+
 /* 折叠说明（Bark 指引 / 使用说明） */
 .guide {
   margin-top: 18px;

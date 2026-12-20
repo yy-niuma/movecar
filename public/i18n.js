@@ -70,6 +70,22 @@
     '结束时间': '結束時間',
     '时段内默认不推送；扫码页会告知对方「车主已开启免打扰」，并给一个「仍然立即通知」按钮可紧急穿透（穿透的推送标题带 🌙 标记）。按北京时间（UTC+8）计算，支持跨零点，例如 23:00 → 07:00。':
       '時段內預設不推播；掃碼頁會告知對方「車主已開啟免打擾」，並給一個「仍然立即通知」按鈕可緊急穿透（穿透的推播標題帶 🌙 標記）。按北京時間（UTC+8）計算，支援跨零點，例如 23:00 → 07:00。',
+    // confirm.html —— 紧急度 / 提交时间 / 对方位置
+    '紧急程度': '緊急程度',
+    '提交时间': '提交時間',
+    '对方位置': '對方位置',
+    '未提供位置': '未提供位置',
+    '查看地图': '查看地圖',
+    '紧急': '緊急',
+    '重要': '重要',
+    '轻微': '輕微',
+    // manage.html —— 最近通知列表
+    '最近通知': '最近通知',
+    '还没有通知记录': '還沒有通知記錄',
+    '待确认': '待確認',
+    '未送达': '未送達',
+    '最多保留最近 50 条。用来核对「谁找过我、我确认了没」。':
+      '最多保留最近 50 條。用來核對「誰找過我、我確認了沒」。',
   };
 
   const EN = {
@@ -130,6 +146,22 @@
     '结束时间': 'To',
     '时段内默认不推送；扫码页会告知对方「车主已开启免打扰」，并给一个「仍然立即通知」按钮可紧急穿透（穿透的推送标题带 🌙 标记）。按北京时间（UTC+8）计算，支持跨零点，例如 23:00 → 07:00。':
       "No push during these hours. The scan page tells the requester you're on quiet hours and offers a \"Notify anyway\" button to break through (that push has a 🌙 marker). Times are Beijing time (UTC+8); a window may cross midnight, e.g. 23:00 → 07:00.",
+    // confirm.html —— urgency / submitted at / requester location
+    '紧急程度': 'Urgency',
+    '提交时间': 'Submitted at',
+    '对方位置': 'Their location',
+    '未提供位置': 'Not shared',
+    '查看地图': 'Open in map',
+    '紧急': 'Urgent',
+    '重要': 'Important',
+    '轻微': 'Minor',
+    // manage.html —— recent alerts
+    '最近通知': 'Recent alerts',
+    '还没有通知记录': 'No alerts yet',
+    '待确认': 'Pending',
+    '未送达': 'Not delivered',
+    '最多保留最近 50 条。用来核对「谁找过我、我确认了没」。':
+      'The 50 most recent alerts are kept. Useful to check who pinged you and whether you answered.',
   };
 
   const DICT = {

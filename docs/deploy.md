@@ -86,7 +86,7 @@ curl -s -X POST https://<域名>/api/notify \
 
 ## 5. 本地全链路自测（不发外网）
 
-`npm test` 用内存 KV + 假 fetch 覆盖 221 条用例；端到端冒烟是 `node scripts/e2e-smoke.mjs`
+`npm test` 用内存 KV + 假 fetch 覆盖 229 条用例；端到端冒烟是 `node scripts/e2e-smoke.mjs`
 （16 项，真起 workerd，CI 的 `check` / `e2e` 两个 job 跑的就是这些）。本地手工复现最省事的写法：
 
 ```bash

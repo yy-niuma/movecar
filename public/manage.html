@@ -66,6 +66,11 @@
 
     <button class="btn btn-primary" id="saveBtn" type="button" onclick="saveOwner()">保存修改</button>
 
+    <hr class="rule">
+    <h2 class="section-title">最近通知</h2>
+    <p class="hint">最多保留最近 50 条。用来核对「谁找过我、我确认了没」。</p>
+    <div class="history-list" id="historyList" role="status" aria-live="polite"></div>
+
     <div class="danger-zone">
       <h2>删除我的数据</h2>
       <p>
@@ -99,6 +104,58 @@ function syncMuteInputs() {
   row.classList.toggle('is-off', !on);
 }
 document.getElementById('mute_enabled').addEventListener('change', syncMuteInputs);
+
+/** 通知历史的状态词（服务端只给状态码） */
+const HISTORY_STATUS_TEXT = { pending: '待确认', confirmed: '已确认', rejected: '已拒绝', failed: '未送达' };
+
+/** ISO(UTC) → 本地 YYYY-MM-DD HH:mm */
+function formatLocalTime(iso) {
+  const d = new Date(iso || '');
+  if (!iso || Number.isNaN(d.getTime())) return '-';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/**
+ * 「最近通知」列表：/api/history/{token} 早就在了，但七个页面里一个入口都没有
+ * ——「谁找过我、我确认了没、有没有被骚扰」只能翻 KV。
+ * 全部用 createElement + textContent 渲染（留言是扫码人写的，绝不能进 innerHTML）。
+ */
+async function loadHistory(t) {
+  const box = document.getElementById('historyList');
+  box.textContent = '';
+  let rows = [];
+  try {
+    const resp = await fetch(API_BASE + '/api/history/' + encodeURIComponent(t));
+    if (resp.ok) rows = await resp.json();
+  } catch (_) { /* 读不到历史不该影响改配置 */ }
+  if (!Array.isArray(rows) || rows.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = '还没有通知记录';
+    box.appendChild(p);
+    if (window.MoveCarI18n) window.MoveCarI18n.apply();
+    return;
+  }
+  for (const r of rows) {
+    const row = document.createElement('div');
+    row.className = 'history-row';
+    const when = document.createElement('span');
+    when.className = 'history-time';
+    when.textContent = formatLocalTime(r.pushed_at);
+    const main = document.createElement('span');
+    main.className = 'history-main';
+    main.textContent = (r.scenario || '-') + (r.message ? '：' + r.message : '');
+    const st = document.createElement('span');
+    st.className = 'history-status is-' + (r.status || 'pending');
+    st.textContent = HISTORY_STATUS_TEXT[r.status] || r.status || '-';
+    row.appendChild(when);
+    row.appendChild(main);
+    row.appendChild(st);
+    box.appendChild(row);
+  }
+  if (window.MoveCarI18n) window.MoveCarI18n.apply();
+}
 
 function token() { return document.getElementById('token').value.trim(); }
 
@@ -146,6 +203,7 @@ async function loadOwner() {
     const data = await resp.json();
     if (!resp.ok) { showErr(data.detail || '读取失败'); return; }
     fillForm(data);
+    loadHistory(t); // 不 await：历史读不到也不该拖住配置显示
     showOk('已读取你的配置');
   } catch (_) {
     showErr('网络错误，请稍后重试');

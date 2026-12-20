@@ -19,6 +19,10 @@
 
     <div class="info" style="margin-top:18px;text-align:left;">
       <div class="info-item">
+        <span class="info-label">紧急程度</span>
+        <span class="info-value" id="urgencyBadge">-</span>
+      </div>
+      <div class="info-item">
         <span class="info-label">被挡车牌</span>
         <span class="info-value" id="carPlate">-</span>
       </div>
@@ -29,6 +33,14 @@
       <div class="info-item">
         <span class="info-label">留言</span>
         <span class="info-value" id="message">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">提交时间</span>
+        <span class="info-value" id="submittedAt">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">对方位置</span>
+        <span class="info-value" id="requesterLoc">-</span>
       </div>
     </div>
 
@@ -89,6 +101,10 @@ async function loadConfirmPage(key) {
     document.getElementById('carPlate').textContent = data.car_plate || '-';
     document.getElementById('scenario').textContent = data.scenario || '-';
     document.getElementById('message').textContent = data.message || '-';
+    showUrgency(data.urgency);
+    // 时间按查看者的本地时区显示；服务端给的是 UTC ISO
+    document.getElementById('submittedAt').textContent = formatLocalTime(data.submitted_at);
+    showRequesterLocation(data.requester_lat, data.requester_lon);
     if (data.status === 'confirmed') {
       showDone('✓', 'ok', '已确认', '感谢您的配合');
     } else if (data.status === 'rejected') {
@@ -96,6 +112,7 @@ async function loadConfirmPage(key) {
     } else {
       document.getElementById('content').style.display = 'block';
       document.getElementById('loading').style.display = 'none';
+      applyI18n(); // 新填进去的紧急度 / 时间 / 位置文案也要翻
     }
   } catch (e) {
     console.error(e);
@@ -151,6 +168,50 @@ async function doReject() {
     btn.disabled = false;
     btn.textContent = '拒绝';
   }
+}
+
+/** 紧急程度徽标：三档用语义色标出来（原来看不到对方选了哪一档） */
+const URGENCY_TEXT = { critical: '紧急', high: '重要', warning: '轻微' };
+
+function showUrgency(urgency) {
+  const el = document.getElementById('urgencyBadge');
+  if (!el) return;
+  const text = URGENCY_TEXT[urgency];
+  if (!text) {
+    el.textContent = '-';
+    el.className = 'info-value';
+    return;
+  }
+  el.textContent = text;
+  el.className = 'info-value urgency-badge is-' + urgency;
+}
+
+/** ISO(UTC) → 本地 YYYY-MM-DD HH:mm（不引库，按查看者时区） */
+function formatLocalTime(iso) {
+  const d = new Date(iso || '');
+  if (!iso || Number.isNaN(d.getTime())) return '-';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** 对方位置：有坐标才给坐标 + 地图链接（都是 textContent / href，绝不拼 innerHTML） */
+function showRequesterLocation(latRaw, lonRaw) {
+  const el = document.getElementById('requesterLoc');
+  if (!el) return;
+  const lat = Number(latRaw) || 0;
+  const lon = Number(lonRaw) || 0;
+  el.textContent = '';
+  if (!lat || !lon) {
+    el.textContent = '未提供位置';
+    return;
+  }
+  el.appendChild(document.createTextNode(`${lat.toFixed(5)}, ${lon.toFixed(5)} `));
+  const a = document.createElement('a');
+  a.href = `https://uri.amap.com/marker?position=${lon},${lat}`;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.textContent = '查看地图';
+  el.appendChild(a);
 }
 
 function showError(msg) {

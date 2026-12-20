@@ -20,6 +20,8 @@ export async function handleConfirm(ctx, key) {
     { ...notif, status: 'confirmed', confirmed_at: new Date(nowMs).toISOString() },
     cfg.confirmTtlSeconds,
   );
+  // 历史行是推送那一刻的快照 —— 车主确认了自己这边也要跟着变，否则管理页列表永远显示「待确认」
+  await store.updateHistoryStatus(notif.token, notif.id, 'confirmed');
   statsEvent(ctx, 'confirm', { scenario: notif.scenario });
   // 刻意**不删** notif_key：删掉之后车主再点一次链接（或刷新确认页）会变成「链接失效」，
   // 而现在可以正常显示「已确认」。幂等由上面的状态判断兜住。
@@ -39,6 +41,7 @@ export async function handleReject(ctx, key) {
     { ...notif, status: 'rejected', confirmed_at: new Date(nowMs).toISOString() },
     cfg.confirmTtlSeconds,
   );
+  await store.updateHistoryStatus(notif.token, notif.id, 'rejected');
   statsEvent(ctx, 'reject', { scenario: notif.scenario });
   return json({ ok: true, status: 'rejected', message: '已拒绝' }, 200, ctx);
 }

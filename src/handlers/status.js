@@ -78,6 +78,8 @@ export async function handleStatusByKey(ctx, key) {
       message: notif.message || '',
       submitted_at: notif.submitted_at || '',
       car_plate: notif.car_plate || '',
+      // 确认页要显示紧急程度（原来只有扫码页能选、推送里靠铃声，车主在确认页上看不到）
+      urgency: notif.urgency || '',
       requester_lat: notif.requester_lat || 0,
       requester_lon: notif.requester_lon || 0,
     },

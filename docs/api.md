@@ -10,9 +10,9 @@
 | GET | `/api/qr/{token}` | 车主二维码页用 → `{token, name, license_plates, channels}` |
 | POST | `/api/notify` | `{scan_id \| token, scenario, message, urgency?, car_plate?, user_lat?, user_lon?, preempt?}`，或 `{pending_id}` 释放延迟通知 |
 | GET | `/api/status/{id}` | 纯读状态（**不发推送**）；延迟中带 `remaining_seconds` |
-| GET | `/api/status/key/{key}` | 确认页用（confirm key 本身是凭据）|
+| GET | `/api/status/key/{key}` | 确认页用（confirm key 本身是凭据）→ `{status, scenario, message, submitted_at, car_plate, urgency, requester_lat, requester_lon}` |
 | POST | `/api/confirm/{key}` · `/api/reject/{key}` | 车主确认 / 拒绝，幂等 |
-| GET | `/api/history/{token}` | 车主通知历史（最多 50 条，不含坐标）|
+| GET | `/api/history/{token}` | 车主通知历史（最多 50 条，不含坐标）→ `[{id, scenario, message, pushed_at, success, status}]`；确认 / 拒绝会把对应条目的 `status` 写回 |
 | GET | `/api/owner/{token}` | 车主自助管理：读自己的配置（称呼 / Bark / Webhook / 车牌 / `mute` / scan_id）|
 | POST | `/api/owner/{token}` | 局部更新配置（换 Bark Key 会同步换索引；新 Key 不能是别人的；`mute_enabled` / `mute_start` / `mute_end` 设夜间免打扰，未传字段沿用原值）|
 | POST | `/api/owner/{token}/delete` | 删除我的数据（必须 `{"confirm": true}`；同时清掉二维码与通知记录）|
@@ -50,6 +50,9 @@
 紧急度：`critical` / `high` / `warning` / `low`（`sound` 分别是 `alarm` / `anticipate` / `bell` / `static`）。
 不传则按场景给默认值：停车场出口、医院/学校 = `critical`；路边、加油站 = `high`；其余 `low`。
 
+推送标题也带档次：`critical` → `🔴紧急 `、`high` → `🟠重要 `、`warning` → `🔵轻微 `（`low` = 场景默认档，不加徽标）。
+完整形态：`🌙⚠️ `（仅穿透免打扰时）+ 徽标 + `🔔 场景` + `（再次提醒）` + `（越过免打扰）`。
+
 ## 通知状态机
 
 ```
@@ -82,5 +85,7 @@
   （每次投递本来就会写 history）。副作用是历史只留 50 条 ⇒ 日额度实际以 50 为上限。
 - 一次带定位的通知 = **4 次 KV 写**（`notif` / `notif_key` / `history` / `rl:ip`）：
   小时计数和「对每位车主的冷却」合在同一个 `rl:ip` 里。免费额度 1000 写/天 ⇒ 约 250 次/天。
+- 车主确认 / 拒绝 = **2 次 KV 写**（`notif` 状态 + `history` 里那条的状态写回）。
+  历史行是推送那一刻的快照，不写回的话管理页列表会永远显示「待确认」。
 - ⚠️ Cloudflare KV 最终一致、没有原子自增，所以限流是**软限流**：极端并发下可能多放过一两条。
   要硬限流得上 Durable Objects（每月最低 $5，破坏「零成本」定位），本项目明确不做。
