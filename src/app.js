@@ -9,6 +9,7 @@ import { handleStatus, handleStatusByKey } from './handlers/status.js';
 import { handleConfirm, handleReject } from './handlers/confirm.js';
 import { handleHistory } from './handlers/history.js';
 import { handleOwnerDelete, handleOwnerGet, handleOwnerTest, handleOwnerUpdate } from './handlers/owner.js';
+import { handleRequesterNotice } from './handlers/notice.js';
 import { handleScan, handleQr } from './handlers/scan.js';
 
 const decode = (s) => decodeURIComponent(s);
@@ -46,6 +47,8 @@ export const ROUTES = [
   ['GET', /^\/api\/status\/([^/]+)$/, (ctx, m) => handleStatus(ctx, decode(m[1]))],
   ['POST', /^\/api\/confirm\/([^/]+)$/, (ctx, m) => handleConfirm(ctx, decode(m[1]))],
   ['POST', /^\/api\/reject\/([^/]+)$/, (ctx, m) => handleReject(ctx, decode(m[1]))],
+  // 扫码者的状态回传（arrived / resolved）：凭据是 pending_id 本身，只在 /api/notify 响应里给出
+  ['POST', /^\/api\/notice\/([^/]+)$/, (ctx, m) => handleRequesterNotice(ctx, decode(m[1]))],
   ['POST', /^\/api\/owner\/([^/]+)\/delete$/, (ctx, m) => handleOwnerDelete(ctx, decode(m[1]))],
   // ⚠️ 必须在 POST /api/owner/{token} 之前：那个正则也会吃掉 /test（虽然不匹配 $，
   //    但顺序搞反了将来加无 $ 的写法就会误路由）

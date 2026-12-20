@@ -11,7 +11,8 @@
 | `MAX_PER_DAY` | `20` | 每位车主每天最多被通知几次 |
 | `NO_LOCATION_DELAY_MS` | `30000` | 请求方不给定位时的静默期 |
 | `REQUESTER_COOLDOWN_MS` | `300000` | 同一 IP 对同一车主的冷却时间 |
-| `MAX_PER_HOUR_PER_IP` | `20` | 同一 IP 每小时发送上限（防跨车主扫射）|
+| `MAX_PER_HOUR_PER_IP` | `20` | 同一 IP 每小时的扫码通知上限（防跨车主扫射）|
+| `MAX_PER_HOUR_PER_OWNER` | `5` | 按**车主**的小时上限：换 IP 也拦得住（条数从 history 里数，不写计数键）|
 | `MAX_REGISTER_PER_HOUR_PER_IP` | `5` | 同一 IP 每小时注册次数上限（注册是写接口）|
 | `MAX_SCAN_PER_HOUR_PER_IP` | `120` | 读接口（扫码 / 状态 / 历史 / 二维码）每 isolate 每小时上限 |
 | `MAX_TEST_PUSH_PER_HOUR_PER_IP` | `10` | 「发一条测试推送」的 IP 每小时上限（渠道自检；每次会外呼一次）|
@@ -26,7 +27,7 @@
 | `ALLOWED_ORIGINS` | 空 | 跨域白名单，逗号分隔；留空 = 只允许同源 |
 | `ALLOWED_COUNTRIES` | `CN,HK,MO` | 地域门禁白名单（看 `CF-IPCountry`；不含台湾）|
 | `GEO_GATE` | `on` | 置 `off` 关闭地域门禁（本地调试用）|
-| `APP_VERSION` | `1.8.0` | `/api/health` 回报的版本号（一般不用手配）|
+| `APP_VERSION` | `1.9.0` | `/api/health` 回报的版本号（一般不用手配）|
 
 ## 按部署场景调参（都是上面这几个变量，不用改代码）
 

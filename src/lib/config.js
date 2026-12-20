@@ -27,6 +27,7 @@ export const DEFAULTS = {
   NO_LOCATION_DELAY_MS: 30_000,
   REQUESTER_COOLDOWN_MS: 5 * 60_000,
   MAX_PER_HOUR_PER_IP: 20,
+  MAX_PER_HOUR_PER_OWNER: 5,
   MAX_REGISTER_PER_HOUR_PER_IP: 5,
   MAX_SCAN_PER_HOUR_PER_IP: 120,
   MAX_TEST_PUSH_PER_HOUR_PER_IP: 10,
@@ -48,6 +49,7 @@ export const LIMITS = {
   NO_LOCATION_DELAY_MS: { min: 1, max: 600_000 },
   REQUESTER_COOLDOWN_MS: { min: 1, max: 24 * 3_600_000 },
   MAX_PER_HOUR_PER_IP: { min: 1, max: 1_000 },
+  MAX_PER_HOUR_PER_OWNER: { min: 1, max: 1_000 },
   MAX_REGISTER_PER_HOUR_PER_IP: { min: 1, max: 1_000 },
   MAX_SCAN_PER_HOUR_PER_IP: { min: 1, max: 100_000 },
   MAX_TEST_PUSH_PER_HOUR_PER_IP: { min: 1, max: 1_000 },
@@ -68,6 +70,8 @@ export function readConfig(env = {}) {
     requesterCooldownMs: intOr(env.REQUESTER_COOLDOWN_MS, DEFAULTS.REQUESTER_COOLDOWN_MS, LIMITS.REQUESTER_COOLDOWN_MS),
     // 同一个 IP 每小时的发送上限（防跨车主扫射）
     maxPerHourPerIp: intOr(env.MAX_PER_HOUR_PER_IP, DEFAULTS.MAX_PER_HOUR_PER_IP, LIMITS.MAX_PER_HOUR_PER_IP),
+    // 按**车主**维度的小时上限：同一辆车被反复扫（多个 IP / 被整蛊）也拦得住
+    maxPerHourPerOwner: intOr(env.MAX_PER_HOUR_PER_OWNER, DEFAULTS.MAX_PER_HOUR_PER_OWNER, LIMITS.MAX_PER_HOUR_PER_OWNER),
     // 注册接口的 IP 每小时上限（写接口，被刷会烧 KV 写额度）
     maxRegisterPerHourPerIp: intOr(env.MAX_REGISTER_PER_HOUR_PER_IP, DEFAULTS.MAX_REGISTER_PER_HOUR_PER_IP, LIMITS.MAX_REGISTER_PER_HOUR_PER_IP),
     // 「发一条测试推送」的 IP 每小时上限（车主自检渠道用；写接口，会外呼一次）
@@ -90,6 +94,6 @@ export function readConfig(env = {}) {
     allowedCountries: list(env.ALLOWED_COUNTRIES, DEFAULTS.ALLOWED_COUNTRIES).map((c) => c.toUpperCase()),
     // 本地测试 / 联调可以关掉地域门禁
     geoGate: String(env.GEO_GATE ?? 'on').toLowerCase() !== 'off',
-    appVersion: env.APP_VERSION || '1.8.0',
+    appVersion: env.APP_VERSION || '1.9.0',
   };
 }

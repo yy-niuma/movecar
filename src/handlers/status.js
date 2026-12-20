@@ -41,6 +41,8 @@ export async function handleStatus(ctx, id) {
     urgency: notif.urgency || '',
     requester_lat: notif.requester_lat || 0,
     requester_lon: notif.requester_lon || 0,
+    // 扫码者已经回传过「我到车边了」没有（刷新页面后按钮别再变回可点）
+    arrived_at: notif.arrived_at || '',
   };
 
   // 失败时把原因码带上：扫码的人能分清是超时、渠道拒收还是车主没配渠道

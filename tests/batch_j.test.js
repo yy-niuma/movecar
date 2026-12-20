@@ -151,7 +151,7 @@ describe('页面接线（源码级守卫）', () => {
     expect(manage).toContain('最近通知');
     expect(manage).toContain("fetch(API_BASE + '/api/history/' + encodeURIComponent(t))");
     expect(manage).toContain('loadHistory(t)');
-    expect(manage).toContain("const HISTORY_STATUS_TEXT = { pending: '待确认', confirmed: '已确认', rejected: '已拒绝', failed: '未送达' };");
+    expect(manage).toContain("const HISTORY_STATUS_TEXT = { pending: '待确认', confirmed: '已确认', rejected: '已拒绝', failed: '未送达', resolved: '已挪走' };");
     // 留言是扫码人写的 → 只许 textContent
     expect(manage).toContain('main.textContent = (r.scenario');
     expect(manage).not.toMatch(/historyList[^\n]*innerHTML/);

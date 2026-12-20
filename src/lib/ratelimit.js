@@ -88,6 +88,19 @@ export async function checkNotifyAllowed(store, cfg, { ip, ownerToken, nowMs }) 
     };
   }
 
+  // ④ 车主维度的小时上限：所有闸都是按 IP 算的，同一辆车换个 IP 就能再来一轮。
+  //    商场里十个人各扫一次、或者有人换着 IP 折腾车主，只有这条拦得住。
+  //    条数同样从 history 里数（已送达 = success:1），不多写一个计数键。
+  const hourlyForOwner = await store.countDeliveredSince(ownerToken, nowMs - 3600_000);
+  if (hourlyForOwner >= cfg.maxPerHourPerOwner) {
+    return {
+      allowed: false,
+      reason: 'owner_hourly_quota',
+      detail: `这位车主本小时已被通知 ${hourlyForOwner} 次（上限 ${cfg.maxPerHourPerOwner} 次），请稍后再试`,
+      retryAfterSec: 1800,
+    };
+  }
+
   // 当天已送达条数直接从 history 数（每次投递本来就要写 history，省掉 rate: 那个计数键）
   const daily = await store.countDeliveredSince(ownerToken, dayStartMs(nowMs, tz));
   if (daily >= cfg.maxPerDay) {

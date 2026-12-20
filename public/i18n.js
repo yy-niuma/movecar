@@ -519,6 +519,28 @@
       '測試推送已發出，去手機上看看（沒收到就檢查 Key 是否填對、Bark 是否允許通知）',
     '测试推送没发出去：看看下面对应的原因':
       '測試推送沒發出去：看看下面對應的原因',
+    '🚗 我到车边了':
+      '🚗 我到車邊了',
+    '✅ 已经挪走了':
+      '✅ 已經挪走了',
+    '已结束':
+      '已結束',
+    '谢谢配合，本次挪车提醒已关闭':
+      '謝謝配合，本次挪車提醒已關閉',
+    '正在告知车主...':
+      '正在告知車主...',
+    '已告知车主你到车边了':
+      '已告知車主你到車邊了',
+    '已经告知过车主了':
+      '已經告知過車主了',
+    '没通知到车主（推送渠道没通），可以先打电话':
+      '沒通知到車主（推播管道沒通），可以先打電話',
+    '正在结束...':
+      '正在結束...',
+    '没结束成功，请稍后再试':
+      '沒結束成功，請稍後再試',
+    '已挪走':
+      '已挪走',
   };
 
   const EN = {
@@ -812,6 +834,17 @@
     '未知原因': 'unknown reason',
     '测试推送已发出，去手机上看看（没收到就检查 Key 是否填对、Bark 是否允许通知）': 'Test push sent — check your phone (if nothing arrives, check the key and whether Bark is allowed to notify)',
     '测试推送没发出去：看看下面对应的原因': "The test push didn't go out — see the reason below",
+    '🚗 我到车边了': "🚗 I'm at the car",
+    '✅ 已经挪走了': '✅ The car has been moved',
+    '已结束': 'All done',
+    '谢谢配合，本次挪车提醒已关闭': 'Thanks — this move-car alert is now closed',
+    '正在告知车主...': 'Telling the owner...',
+    '已告知车主你到车边了': "The owner knows you're at the car",
+    '已经告知过车主了': 'The owner was already told',
+    '没通知到车主（推送渠道没通），可以先打电话': "Couldn't reach the owner (push channel down) — you may need to call",
+    '正在结束...': 'Closing...',
+    '没结束成功，请稍后再试': "Couldn't close it — please try again",
+    '已挪走': 'Car moved',
   };
 
   const DICT = {

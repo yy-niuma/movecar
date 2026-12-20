@@ -15,6 +15,7 @@
 | GET | `/api/history/{token}` | 车主通知历史（最多 50 条，不含坐标）→ `[{id, scenario, message, pushed_at, success, status}]`；确认 / 拒绝会把对应条目的 `status` 写回 |
 | GET | `/api/owner/{token}` | 车主自助管理：读自己的配置（称呼 / Bark / Webhook / 车牌 / `mute` / scan_id）|
 | POST | `/api/owner/{token}` | 局部更新配置（换 Bark Key 会同步换索引；新 Key 不能是别人的；`mute_enabled` / `mute_start` / `mute_end` 设夜间免打扰，未传字段沿用原值）|
+| POST | `/api/notice/{pendingId}` | 扫码者的状态回传：`{kind:"arrived"}` → 给车主补一条「对方已经到车边了」推送（每条通知只一次、不写 history、不占额度）；`{kind:"resolved"}` → 状态与历史行写 `resolved`（不外呼）。凭据就是 `pendingId` |
 | POST | `/api/owner/{token}/test` | **渠道自检**：给车主自己发一条测试推送 → `{ok, results:[{type, ok, error?}], message}`；不写 history、不占当天额度，只吃 `MAX_TEST_PUSH_PER_HOUR_PER_IP` |
 | POST | `/api/owner/{token}/delete` | 删除我的数据（必须 `{"confirm": true}`；同时清掉二维码与通知记录）|
 | GET | `/s/c?k={key}` | 短链 → 302 到 `/confirm?key=…` |
@@ -87,6 +88,8 @@
   （每次投递本来就会写 history）。副作用是历史只留 50 条 ⇒ 日额度实际以 50 为上限。
 - 一次带定位的通知 = **4 次 KV 写**（`notif` / `notif_key` / `history` / `rl:ip`）：
   小时计数和「对每位车主的冷却」合在同一个 `rl:ip` 里。免费额度 1000 写/天 ⇒ 约 250 次/天。
+- 「我到车边了」= **1 次 notif 写 + 1 次外呼**（每条通知最多一次，再点只回 `already: true`）；
+  「已经挪走了」= **1 次 notif 写 + 1 次 history 写，0 次外呼**。
 - 测试推送 = **0 次通知写 + 1 次桶计数**（`rl:test:{ip}:{hour}`）：只外呼，不写 `notif` / `history`，
   所以自己测 10 次也不会把车主当天 20 次额度用掉。
 - 车主确认 / 拒绝 = **2 次 KV 写**（`notif` 状态 + `history` 里那条的状态写回）。

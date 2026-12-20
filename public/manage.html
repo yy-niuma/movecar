@@ -116,7 +116,7 @@ function syncMuteInputs() {
 document.getElementById('mute_enabled').addEventListener('change', syncMuteInputs);
 
 /** 通知历史的状态词（服务端只给状态码） */
-const HISTORY_STATUS_TEXT = { pending: '待确认', confirmed: '已确认', rejected: '已拒绝', failed: '未送达' };
+const HISTORY_STATUS_TEXT = { pending: '待确认', confirmed: '已确认', rejected: '已拒绝', failed: '未送达', resolved: '已挪走' };
 
 /** ISO(UTC) → 本地 YYYY-MM-DD HH:mm */
 function formatLocalTime(iso) {

@@ -22,6 +22,47 @@
   .panel .field label { font-size: 12px; margin-bottom: 5px; }
   .panel select,
   .panel input[type='text'] { min-height: 40px; padding: 8px 10px; font-size: 14px; border-radius: var(--r-1); }
+  /* 缩略图卡片选择器：形状 = 版式，色块 = 配色 */
+  .field--wide { grid-column: 1 / -1; }
+  .thumb-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .thumb, .swatch {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 8px 6px; min-width: 84px; max-width: 116px; flex: 1 1 84px;
+    background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-2);
+    color: var(--ink-2); font: inherit; font-size: 11px; line-height: 1.3; text-align: center;
+    cursor: pointer;
+  }
+  .thumb:hover, .swatch:hover { border-color: var(--accent-line); }
+  .thumb.is-active, .swatch.is-active {
+    border-color: var(--accent); background: var(--accent-weak); color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .thumb-shape {
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; background: #fff; border: 1px solid var(--line-2);
+  }
+  .thumb-qr { display: block; width: 22px; height: 22px; background: repeating-linear-gradient(45deg, #111 0 3px, #fff 3px 6px); }
+  .thumb-shape--tall { width: 34px; height: 44px; }
+  .thumb-shape--wide { width: 48px; height: 30px; }
+  .thumb-shape--round { width: 40px; height: 40px; border-radius: 50%; }
+  .thumb-shape--sheet9 { position: relative; width: 44px; height: 44px; background: #fff; }
+  .thumb-shape--sheet9::after {
+    content: ''; position: absolute; inset: 3px; background:
+      repeating-linear-gradient(0deg, var(--line-2) 0 1px, transparent 1px 13px),
+      repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 13px);
+  }
+  .thumb-shape--sheet10::after {
+    content: ''; position: absolute; inset: 4px; background:
+      repeating-linear-gradient(0deg, var(--line-2) 0 1px, transparent 1px 8px),
+      repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 20px);
+  }
+  .thumb-shape--sheet10 { position: relative; width: 44px; height: 44px; background: #fff; }
+  .swatch-chip {
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 30px; border: 1px solid var(--line-2); border-radius: 3px;
+    font-size: 13px; font-weight: 700;
+  }
+  .thumb-text { display: block; }
   .panel select { padding-right: 22px; background-image: linear-gradient(45deg, transparent 50%, var(--faint) 50%),
       linear-gradient(135deg, var(--faint) 50%, transparent 50%);
     background-position: calc(100% - 12px) 18px, calc(100% - 8px) 18px;
@@ -103,26 +144,60 @@
   <div class="cols">
     <div class="panel no-print">
       <div class="panel-grid">
-        <div class="field">
-          <label for="layout">版式</label>
-          <select id="layout">
-            <option value="card60">车窗小卡 60×80mm（推荐）</option>
-            <option value="card90">名片 90×54mm</option>
-            <option value="round50">圆形贴 Ø50mm</option>
-            <option value="sheet60">A4 九宫格（60×80mm × 9）</option>
-            <option value="sheet90">A4 名片拼版（90×54mm × 10）</option>
-          </select>
+        <div class="field field--wide">
+          <span class="label">版式</span>
+          <!-- 缩略图卡片：下拉里「车窗小卡 60×80mm（推荐）」这种长标签会被截断，看不出版式差别 -->
+          <div class="thumb-grid" id="layout" role="radiogroup" aria-label="版式">
+            <button type="button" class="thumb" data-value="card60" aria-pressed="true">
+              <span class="thumb-shape thumb-shape--tall"><span class="thumb-qr"></span></span>
+              <span class="thumb-text">车窗小卡 60×80mm（推荐）</span>
+            </button>
+            <button type="button" class="thumb" data-value="card90" aria-pressed="false">
+              <span class="thumb-shape thumb-shape--wide"><span class="thumb-qr"></span></span>
+              <span class="thumb-text">名片 90×54mm</span>
+            </button>
+            <button type="button" class="thumb" data-value="round50" aria-pressed="false">
+              <span class="thumb-shape thumb-shape--round"><span class="thumb-qr"></span></span>
+              <span class="thumb-text">圆形贴 Ø50mm</span>
+            </button>
+            <button type="button" class="thumb" data-value="sheet60" aria-pressed="false">
+              <span class="thumb-shape thumb-shape--sheet9"><span class="thumb-qr"></span></span>
+              <span class="thumb-text">A4 九宫格（60×80mm × 9）</span>
+            </button>
+            <button type="button" class="thumb" data-value="sheet90" aria-pressed="false">
+              <span class="thumb-shape thumb-shape--sheet10"><span class="thumb-qr"></span></span>
+              <span class="thumb-text">A4 名片拼版（90×54mm × 10）</span>
+            </button>
+          </div>
         </div>
-        <div class="field">
-          <label for="theme">配色</label>
-          <select id="theme">
-            <option value="mono">黑白（最省墨、对比最强）</option>
-            <option value="blue">蓝色</option>
-            <option value="green">绿色</option>
-            <option value="orange">橙色</option>
-            <option value="teal">青色</option>
-            <option value="violet">紫色</option>
-          </select>
+        <div class="field field--wide">
+          <span class="label">配色</span>
+          <div class="thumb-grid thumb-grid--theme" id="theme" role="radiogroup" aria-label="配色">
+            <button type="button" class="swatch" data-value="mono" aria-pressed="true">
+              <span class="swatch-chip" style="background:#ffffff;color:#000000;">A</span>
+              <span class="thumb-text">黑白（最省墨、对比最强）</span>
+            </button>
+            <button type="button" class="swatch" data-value="blue" aria-pressed="false">
+              <span class="swatch-chip" style="background:#eef2ff;color:#1d4ed8;">A</span>
+              <span class="thumb-text">蓝色</span>
+            </button>
+            <button type="button" class="swatch" data-value="green" aria-pressed="false">
+              <span class="swatch-chip" style="background:#ecfdf5;color:#166534;">A</span>
+              <span class="thumb-text">绿色</span>
+            </button>
+            <button type="button" class="swatch" data-value="orange" aria-pressed="false">
+              <span class="swatch-chip" style="background:#fff7ed;color:#9a3412;">A</span>
+              <span class="thumb-text">橙色</span>
+            </button>
+            <button type="button" class="swatch" data-value="teal" aria-pressed="false">
+              <span class="swatch-chip" style="background:#f0fdfa;color:#0f766e;">A</span>
+              <span class="thumb-text">青色</span>
+            </button>
+            <button type="button" class="swatch" data-value="violet" aria-pressed="false">
+              <span class="swatch-chip" style="background:#f5f3ff;color:#5b21b6;">A</span>
+              <span class="thumb-text">紫色</span>
+            </button>
+          </div>
         </div>
         <div class="field">
           <label for="qrStyle">二维码风格</label>
@@ -515,7 +590,32 @@ async function boot() {
 
 const rerender = async () => { try { await render(); } catch (e) { setMsg(i18nT('渲染失败：') + e.message); } };
 
-el('layout').addEventListener('change', () => { state.layout = el('layout').value; rerender(); });
+/**
+ * 缩略图分组（版式 / 配色）：点一下就换，选中态用 aria-pressed + .is-active。
+ * 原来这俩是 <select>，标签一长就被截断，看不出版式之间到底差在哪。
+ */
+function initThumbGroup(id, apply) {
+  const group = el(id);
+  if (!group) return;
+  const buttons = [...group.querySelectorAll('button[data-value]')];
+  const mark = (value) => {
+    for (const b of buttons) {
+      const on = b.dataset.value === value;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  };
+  for (const b of buttons) {
+    b.addEventListener('click', () => {
+      apply(b.dataset.value);
+      mark(b.dataset.value);
+      rerender();
+    });
+  }
+  mark(state[id]);
+}
+
+initThumbGroup('layout', (v) => { state.layout = v; });
 el('qrStyle').addEventListener('change', () => { state.qrStyle = el('qrStyle').value; updateEccHint(); rerender(); });
 el('pattern').addEventListener('change', () => { state.pattern = el('pattern').value; rerender(); });
 el('logo').addEventListener('change', () => { state.logo = el('logo').checked; updateEccHint(); rerender(); });
@@ -527,7 +627,7 @@ function updateEccHint() {
     ? i18nT('⚠️ 已自动切到 H 级纠错（30%）：圆点 / 中心图标会占用容错余量。请用激光或高质量喷墨打印，别缩小、别糊。')
     : '';
 }
-el('theme').addEventListener('change', () => { state.theme = el('theme').value; rerender(); });
+initThumbGroup('theme', (v) => { state.theme = v; });
 el('framed').addEventListener('change', () => { state.framed = el('framed').checked; rerender(); });
 el('showOwner').addEventListener('change', () => { state.showOwner = el('showOwner').checked; rerender(); });
 for (const id of ['title', 'sub', 'foot']) {

@@ -431,6 +431,7 @@ function doSubmit() {
   const msg = document.getElementById("msg");
   msg.textContent = "";
   msg.className = "msg";
+  arrivedNoticeSent = false; // 新的一次通知：上一次的「已告知车主」状态作废
   if (!selectedMsg) { showErr(tx("请选择情况说明")); return; }
   // ⚠️ 被挡车牌在服务端是可选项（car_plate 可空），页面原来却强制 7 位：
   // 现实中很多人真的没注意挡住自己的是哪辆车，被拦在这一步就直接放弃了。
@@ -479,6 +480,7 @@ function doNotify(scenario, urgency, message, userLat, userLon, preempt) {
         // 反而看不到车主确认 / 拒绝。现在两条路都进等待态（pollOwnerConfirmation）。
         currentPendingId = data.pending_id;
         pendingId = data.pending_id;
+        arrivedNoticeSent = false;
         showSuccessView();
         waitOwnerConfirmation();
       } else {
@@ -640,8 +642,84 @@ function pollOwnerConfirmation() {
       .then(data => {
         if (data.status === "confirmed") { clearInterval(interval2); showConfirmedView(data); }
         else if (data.status === "rejected") { clearInterval(interval2); showRejectedView(); }
+        else if (data.status === "resolved") { clearInterval(interval2); showDoneView(); }
       }).catch(() => {});
   }, 5000);
+}
+
+/** 事情结了：显示「已结束」（扫码者点了「已经挪走了」，或轮询看到 status=resolved）。 */
+function showDoneView() {
+  if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+  showOnlyView("doneView");
+  focusView("doneView");
+}
+
+/**
+ * POST /api/notice/{pending_id} —— 扫码者给车主的一次性状态回传。
+ * 授权就是 pending_id 本身（只在 /api/notify 的响应里给过扫码的人）。
+ */
+function postNotice(kind) {
+  return fetch(API_BASE + "/api/notice/" + pendingId, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind }),
+  }).then(r => r.json().then(data => ({ ok: r.ok, status: r.status, data })));
+}
+
+/** 「我到车边了」→ 给车主补一条轻量推送（每条通知最多一次，服务端幂等）。 */
+function requestArrived() {
+  if (!pendingId) return;
+  const btn = document.getElementById("arrivedBtn");
+  const tip = document.getElementById("noticeTip");
+  btn.disabled = true;
+  btn.textContent = tx("正在告知车主...");
+  postNotice("arrived")
+    .then(({ ok, data }) => {
+      if (ok && data.ok) {
+        arrivedNoticeSent = true;
+        btn.textContent = tx("已告知车主你到车边了");
+        btn.disabled = true;
+        tip.textContent = data.already ? tx("已经告知过车主了") : tx("已告知车主你到车边了");
+        tip.className = "hint is-ok";
+      } else {
+        btn.disabled = false;
+        btn.textContent = tx("🚗 我到车边了");
+        tip.textContent = tx("没通知到车主（推送渠道没通），可以先打电话");
+        tip.className = "hint is-err";
+      }
+    })
+    .catch(() => {
+      btn.disabled = false;
+      btn.textContent = tx("🚗 我到车边了");
+      tip.textContent = tx("网络错误，请稍后重试");
+      tip.className = "hint is-err";
+    });
+}
+
+/** 「已经挪走了」→ 结掉这件事（不外呼；管理页那条会变成「已挪走」）。 */
+function requestResolved() {
+  if (!pendingId) return;
+  const btn = document.getElementById("resolvedBtn");
+  const tip = document.getElementById("noticeTip");
+  btn.disabled = true;
+  btn.textContent = tx("正在结束...");
+  postNotice("resolved")
+    .then(({ ok, data }) => {
+      if (ok && data.ok) {
+        showDoneView();
+        return;
+      }
+      btn.disabled = false;
+      btn.textContent = tx("✅ 已经挪走了");
+      tip.textContent = tx("没结束成功，请稍后再试");
+      tip.className = "hint is-err";
+    })
+    .catch(() => {
+      btn.disabled = false;
+      btn.textContent = tx("✅ 已经挪走了");
+      tip.textContent = tx("网络错误，请稍后重试");
+      tip.className = "hint is-err";
+    });
 }
 
 /** 车主拒绝了：给一个「再提醒一次」的出口（服务端每条通知只允许一次，且吃 IP 冷却）。 */
@@ -692,8 +770,11 @@ function doNudge() {
     });
 }
 
+/** 扫码者是否已经回传过「我到车边了」（服务端每条通知只推一次，前端按钮跟着锁）。 */
+let arrivedNoticeSent = false;
+
 /** 只留一个视图可见（视图 id 见 index.html）。 */
-const ALL_VIEWS = ["formView", "successView", "waitingView", "rejectedView", "confirmedView"];
+const ALL_VIEWS = ["formView", "successView", "waitingView", "rejectedView", "confirmedView", "doneView"];
 
 function showOnlyView(id) {
   for (const v of ALL_VIEWS) {
@@ -706,6 +787,14 @@ function showConfirmedView(data) {
   if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
   // ⚠️ 原来只藏了 waitingView：从成功页轮询过来时 successView 会叠在 confirmedView 上（实测两个都 block）
   showOnlyView("confirmedView");
+  // 已经回传给车主的状态要能看出来（刷新页面后别又变回「我到车边了」）
+  const arrivedBtn = document.getElementById("arrivedBtn");
+  const tip = document.getElementById("noticeTip");
+  if (arrivedBtn) {
+    arrivedBtn.disabled = Boolean(arrivedNoticeSent || (data && data.arrived_at));
+    arrivedBtn.textContent = arrivedNoticeSent ? tx("已告知车主你到车边了") : tx("🚗 我到车边了");
+  }
+  if (tip) tip.textContent = "";
   if (data.requester_lat && data.requester_lon) {
     const link = document.getElementById("ownerMapLink");
     link.href = "https://maps.apple.com/?q=&ll=" + data.requester_lat + "," + data.requester_lon;

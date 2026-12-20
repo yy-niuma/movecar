@@ -1156,6 +1156,11 @@ body.keyboard-open {
   color: var(--danger);
 }
 
+/* 已结束（扫码的人点了「已经挪走了」）—— 事情结了，别再抢眼 */
+.history-status.is-resolved {
+  color: var(--muted);
+}
+
 /* 折叠说明（Bark 指引 / 使用说明） */
 .guide {
   margin-top: 18px;

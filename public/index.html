@@ -181,6 +181,20 @@
     <div class="owner-location" id="ownerLocationBox" style="display:none;">
       车主位置：<a id="ownerMapLink" href="#" target="_blank">在地图上查看</a>
     </div>
+    <!-- 双向状态：车主确认后，扫码的人也能回一句「我到车边了」或「已经挪走了」 -->
+    <div class="action-btns" style="margin-top:14px;">
+      <button type="button" class="action-btn" id="arrivedBtn" onclick="requestArrived()">🚗 我到车边了</button>
+      <button type="button" class="action-btn" id="resolvedBtn" onclick="requestResolved()">✅ 已经挪走了</button>
+    </div>
+    <p class="hint" id="noticeTip" role="status" aria-live="polite"></p>
+    <button type="button" class="btn btn-ghost" style="margin-top:16px;" onclick="closeWindow()">返回</button>
+  </div>
+
+  <!-- 事情结了：扫码的人点了「已经挪走了」，或者车主那边已经结束 -->
+  <div class="success-view" id="doneView" style="display:none;">
+    <div class="state-icon ok">✓</div>
+    <h2 class="state-title">已结束</h2>
+    <p class="state-desc">谢谢配合，本次挪车提醒已关闭</p>
     <button type="button" class="btn btn-ghost" style="margin-top:16px;" onclick="closeWindow()">返回</button>
   </div>
 </div>
