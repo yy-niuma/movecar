@@ -1,6 +1,9 @@
 import { json, readJson } from '../lib/http.js';
 import { validateOwnerUpdate } from '../lib/validate.js';
 import { MUTE_DEFAULT } from '../lib/mute.js';
+import { deliverNotification } from '../lib/channels.js';
+import { checkTestPushAllowed, clientIp, recordTestPushAttempt } from '../lib/ratelimit.js';
+import { statsEvent } from '../lib/stats.js';
 
 /**
  * 车主自助管理：GET / POST /api/owner/{token}，POST /api/owner/{token}/delete
@@ -77,6 +80,58 @@ export async function handleOwnerUpdate(ctx, token) {
   if (bark_key && bark_key !== oldBark) await store.setOwnerByBarkKey(bark_key, token);
 
   return json({ ok: true, ...ownerView(next) }, 200, ctx);
+}
+
+/**
+ * POST /api/owner/{token}/test —— 发一条「测试推送」给车主自己。
+ *
+ * 为什么需要它：Bark Key 的格式校验（`BARK_KEY_RE`）挡得住乱写的字符串，
+ * 但挡不住「格式对、其实填错了 / 换了手机没更新」—— 那种错要等到真被挡车时才暴露，
+ * 车主以为配好了，结果一句都收不到。注册完或改完渠道点一下，当场知道通不通。
+ *
+ * 三条约束：
+ *   1. 只吃 IP 每小时限流（`MAX_TEST_PUSH_PER_HOUR_PER_IP`），**不写 history、不占车主当天额度**
+ *      —— 这不是「有人来找你」，不该吃掉 20 次的日额度（不然自己测 20 次当天就真没人能通知到你了）。
+ *   2. 响应里如实返回每个渠道的结果（车主是调用者，本来就知道自己配了什么）。
+ *   3. 不外泄别人的数据：只看 token 对应的那一位车主。
+ */
+export async function handleOwnerTest(ctx, token) {
+  const { store, cfg, nowMs, fetchImpl } = ctx;
+  const ip = clientIp(ctx.request);
+
+  const gate = await checkTestPushAllowed(store, cfg, { ip, nowMs });
+  if (!gate.allowed) {
+    return json({ detail: gate.detail, reason: gate.reason, retry_after: gate.retryAfterSec }, 429, ctx);
+  }
+
+  const owner = await store.getOwner(token);
+  if (!owner) return json({ detail: '车主不存在' }, 404, ctx);
+
+  await recordTestPushAttempt(store, cfg, { ip, nowMs });
+  const delivery = await deliverNotification(
+    {
+      owner,
+      title: '✅ 测试推送 —— 挪车码渠道正常',
+      body: '这是一条测试通知：收到它就说明有人扫码找你时，你也能收到消息。\n可以忽略。',
+      urgency: 'low',
+      meta: { test: true },
+    },
+    cfg,
+    fetchImpl,
+  );
+  statsEvent(ctx, `test_push_${delivery.ok ? 'ok' : 'fail'}`, { reason: delivery.ok ? '' : 'fail' });
+
+  return json(
+    {
+      ok: delivery.ok,
+      results: delivery.results,
+      message: delivery.ok
+        ? '测试推送已发出，去手机上看看（没收到就检查 Key 是否填对、Bark 是否允许通知）'
+        : '测试推送没发出去：看看下面对应的原因',
+    },
+    200,
+    ctx,
+  );
 }
 
 /**

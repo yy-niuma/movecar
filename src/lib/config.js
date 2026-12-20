@@ -29,6 +29,7 @@ export const DEFAULTS = {
   MAX_PER_HOUR_PER_IP: 20,
   MAX_REGISTER_PER_HOUR_PER_IP: 5,
   MAX_SCAN_PER_HOUR_PER_IP: 120,
+  MAX_TEST_PUSH_PER_HOUR_PER_IP: 10,
   TIMEZONE_OFFSET_HOURS: 8,
   NOTIF_TTL_SECONDS: 7 * 86400,
   CONFIRM_TTL_SECONDS: 86400,
@@ -49,6 +50,7 @@ export const LIMITS = {
   MAX_PER_HOUR_PER_IP: { min: 1, max: 1_000 },
   MAX_REGISTER_PER_HOUR_PER_IP: { min: 1, max: 1_000 },
   MAX_SCAN_PER_HOUR_PER_IP: { min: 1, max: 100_000 },
+  MAX_TEST_PUSH_PER_HOUR_PER_IP: { min: 1, max: 1_000 },
   TIMEZONE_OFFSET_HOURS: { min: -12, max: 14 },
   NOTIF_TTL_SECONDS: { min: 60, max: 30 * 86400 },
   CONFIRM_TTL_SECONDS: { min: 60, max: 30 * 86400 },
@@ -68,6 +70,8 @@ export function readConfig(env = {}) {
     maxPerHourPerIp: intOr(env.MAX_PER_HOUR_PER_IP, DEFAULTS.MAX_PER_HOUR_PER_IP, LIMITS.MAX_PER_HOUR_PER_IP),
     // 注册接口的 IP 每小时上限（写接口，被刷会烧 KV 写额度）
     maxRegisterPerHourPerIp: intOr(env.MAX_REGISTER_PER_HOUR_PER_IP, DEFAULTS.MAX_REGISTER_PER_HOUR_PER_IP, LIMITS.MAX_REGISTER_PER_HOUR_PER_IP),
+    // 「发一条测试推送」的 IP 每小时上限（车主自检渠道用；写接口，会外呼一次）
+    maxTestPushPerHourPerIp: intOr(env.MAX_TEST_PUSH_PER_HOUR_PER_IP, DEFAULTS.MAX_TEST_PUSH_PER_HOUR_PER_IP, LIMITS.MAX_TEST_PUSH_PER_HOUR_PER_IP),
     // 读接口（扫码 / 状态 / 历史 / 二维码）的每 isolate 内存限流上限
     maxScanPerHourPerIp: intOr(env.MAX_SCAN_PER_HOUR_PER_IP, DEFAULTS.MAX_SCAN_PER_HOUR_PER_IP, LIMITS.MAX_SCAN_PER_HOUR_PER_IP),
     // 日 / 小时额度按此时区切分（默认 UTC+8：国内用户不会在早上 8 点被重置额度）
@@ -86,6 +90,6 @@ export function readConfig(env = {}) {
     allowedCountries: list(env.ALLOWED_COUNTRIES, DEFAULTS.ALLOWED_COUNTRIES).map((c) => c.toUpperCase()),
     // 本地测试 / 联调可以关掉地域门禁
     geoGate: String(env.GEO_GATE ?? 'on').toLowerCase() !== 'off',
-    appVersion: env.APP_VERSION || '1.7.0',
+    appVersion: env.APP_VERSION || '1.8.0',
   };
 }

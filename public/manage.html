@@ -66,6 +66,8 @@
     <div class="links" id="links"></div>
 
     <button class="btn btn-primary" id="saveBtn" type="button" onclick="saveOwner()">保存修改</button>
+    <!-- 渠道自检：改完 Key 立刻知道自己收不收得到（不写历史、不占当天额度） -->
+    <button class="btn btn-ghost" id="testPushBtn" type="button" onclick="testPush()" style="margin-top:10px;">发一条测试推送</button>
 
     <hr class="rule">
     <h2 class="section-title">最近通知</h2>
@@ -75,8 +77,8 @@
     <div class="danger-zone">
       <h2>删除我的数据</h2>
       <p>
-        会立即删除：车主记录、Bark 索引、二维码（扫码直接失效）、通知历史，以及历史里还找得到的通知记录与确认链接。
-        更早的通知记录会按 TTL 自然过期（最多 7 天）。<strong>删除后不可恢复</strong>，要恢复只能重新注册。
+        <span>会立即删除：车主记录、Bark 索引、二维码（扫码直接失效）、通知历史，以及历史里还找得到的通知记录与确认链接。更早的通知记录会按 TTL 自然过期（最多 7 天）。</span>
+        <strong>删除后不可恢复</strong><span>，要恢复只能重新注册。</span>
       </p>
       <label class="check">
         <input type="checkbox" id="deleteAck"> 我确认要删除这个 Token 的全部数据
@@ -90,6 +92,13 @@
 <script src="common.js"></script>
 <script>
 const API_BASE = ''; // 同源部署（Worker Assets）
+// 动态文案的多语言（i18n.js 只翻文本节点原文，JS 拼的句子要在赋值那一刻翻）
+const tr = (s) => (window.MoveCarI18n ? window.MoveCarI18n.t(s) : s);
+const trTpl = (key, vars) => {
+  let s = tr(key);
+  for (const k in vars || {}) s = s.split('{' + k + '}').join(String(vars[k]));
+  return s;
+};
 const qs = new URLSearchParams(window.location.search);
 if (qs.get('token')) document.getElementById('token').value = qs.get('token');
 
@@ -183,8 +192,8 @@ function fillForm(data) {
     links.appendChild(code);
     links.appendChild(document.createElement('br'));
     for (const [href, text] of [
-      ['/qr.html?scan_id=' + encodeURIComponent(data.scan_id), '打开二维码页'],
-      ['/print.html?scan_id=' + encodeURIComponent(data.scan_id), '去打印挪车码'],
+      ['/qr.html?scan_id=' + encodeURIComponent(data.scan_id), tr('打开二维码页')],
+      ['/print.html?scan_id=' + encodeURIComponent(data.scan_id), tr('去打印挪车码')],
     ]) {
       const a = document.createElement('a');
       a.href = href;
@@ -198,14 +207,14 @@ function fillForm(data) {
 
 async function loadOwner() {
   const t = token();
-  if (!t) { showErr('请先填 Token'); return; }
+  if (!t) { showErr(tr('请先填 Token')); return; }
   try {
     const resp = await fetch(API_BASE + '/api/owner/' + encodeURIComponent(t));
     const data = await resp.json();
-    if (!resp.ok) { showErr(data.detail || '读取失败'); return; }
+    if (!resp.ok) { showErr(data.detail || tr('读取失败')); return; }
     fillForm(data);
     loadHistory(t); // 不 await：历史读不到也不该拖住配置显示
-    showOk('已读取你的配置');
+    showOk(tr('已读取你的配置'));
   } catch (_) {
     showErr('网络错误，请稍后重试');
   }
@@ -213,10 +222,10 @@ async function loadOwner() {
 
 async function saveOwner() {
   const t = token();
-  if (!t) { showErr('请先填 Token'); return; }
+  if (!t) { showErr(tr('请先填 Token')); return; }
   const btn = document.getElementById('saveBtn');
   btn.disabled = true;
-  btn.textContent = '保存中...';
+  btn.textContent = tr('保存中...');
   try {
     const resp = await fetch(API_BASE + '/api/owner/' + encodeURIComponent(t), {
       method: 'POST',
@@ -232,24 +241,49 @@ async function saveOwner() {
       }),
     });
     const data = await resp.json();
-    if (!resp.ok) { showErr(data.detail || '保存失败'); return; }
+    if (!resp.ok) { showErr(data.detail || tr('保存失败')); return; }
     fillForm(data);
-    showOk('已保存');
+    showOk(tr('已保存'));
   } catch (_) {
     showErr('网络错误，请稍后重试');
   } finally {
     btn.disabled = false;
-    btn.textContent = '保存修改';
+    btn.textContent = tr('保存修改');
+  }
+}
+
+/** 发一条测试推送给车主自己（服务端不写历史、不占当天额度）。 */
+async function testPush() {
+  const t = token();
+  if (!t) { showErr(tr('请先填 Token')); return; }
+  const btn = document.getElementById('testPushBtn');
+  btn.disabled = true;
+  btn.textContent = MoveCarI18n ? MoveCarI18n.t('发送中...') : '发送中...';
+  try {
+    const r = await postTestPush(t);
+    if (r.ok) {
+      showOk(r.data.message || tr('测试推送已发出'));
+    } else if (r.status === 429) {
+      showErr(r.data.detail || tr('测试推送太频繁，请稍后再试'));
+    } else {
+      const why = describeDelivery({ reasons: testPushReasons(r.data.results) });
+      showErr(tr('测试推送没发出去') + (why ? '：' + why : '：' + (r.data.detail || tr('未知原因'))));
+    }
+  } catch (_) {
+    showErr('网络错误，请稍后重试');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = MoveCarI18n ? MoveCarI18n.t(tr('发一条测试推送')) : tr('发一条测试推送');
   }
 }
 
 async function deleteOwner() {
   const t = token();
-  if (!t) { showErr('请先填 Token'); return; }
-  if (!confirm('确定删除？删除后二维码立即失效，且不可恢复。')) return;
+  if (!t) { showErr(tr('请先填 Token')); return; }
+  if (!confirm(tr('确定删除？删除后二维码立即失效，且不可恢复。'))) return;
   const btn = document.getElementById('deleteBtn');
   btn.disabled = true;
-  btn.textContent = '删除中...';
+  btn.textContent = tr('删除中...');
   try {
     const resp = await fetch(API_BASE + '/api/owner/' + encodeURIComponent(t) + '/delete', {
       method: 'POST',
@@ -257,15 +291,15 @@ async function deleteOwner() {
       body: JSON.stringify({ confirm: true }),
     });
     const data = await resp.json();
-    if (!resp.ok) { showErr(data.detail || '删除失败'); return; }
+    if (!resp.ok) { showErr(data.detail || tr('删除失败')); return; }
     document.getElementById('editBox').style.display = 'none';
     document.getElementById('token').value = '';
-    showOk('已删除 ' + (data.purged_notifications || 0) + ' 条通知记录，车主数据已清空');
+    showOk(trTpl('已删除 {n} 条通知记录，车主数据已清空', { n: data.purged_notifications || 0 }));
   } catch (_) {
     showErr('网络错误，请稍后重试');
   } finally {
     btn.disabled = false;
-    btn.textContent = '删除我的数据';
+    btn.textContent = tr('删除我的数据');
   }
 }
 </script>

@@ -75,6 +75,9 @@
       <button type="button" class="action-btn" id="copyTokenBtn">复制 Token</button>
     </div>
 
+    <!-- 渠道自检：格式校验挡不住「填错了 / 换了手机」，点一下当场知道收不收得到 -->
+    <button type="button" class="btn btn-ghost" id="testPushBtn" style="margin-top:10px;">发一条测试推送</button>
+
     <p class="hint" style="margin-top:14px;">
       将二维码打印后放在车窗处<br>
       有人扫码即可一键通知您挪车
@@ -91,6 +94,13 @@
 <script src="common.js"></script>
 <script>
 const API_BASE = ''; // 同源部署（Worker Assets）：用相对路径，不再硬编码域名
+// 动态文案的多语言（i18n.js 只翻文本节点原文，JS 拼的句子要在赋值那一刻翻）
+const tr = (s) => (window.MoveCarI18n ? window.MoveCarI18n.t(s) : s);
+const trTpl = (key, vars) => {
+  let s = tr(key);
+  for (const k in vars || {}) s = s.split('{' + k + '}').join(String(vars[k]));
+  return s;
+};
 const PROVINCES = ['京','津','沪','渝','冀','豫','云','辽','黑','湘','皖','鲁','新','苏','浙','赣','鄂','桂','甘','晋','蒙','陕','吉','闽','贵','粤','青','藏','川','宁','琼'];
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'.split('');
 
@@ -186,29 +196,29 @@ function createPlateItem() {
     rm.type = 'button';
     rm.className = 'remove-btn';
     rm.textContent = '✕';
-    rm.title = '删除此车牌';
-    rm.setAttribute('aria-label', '删除此车牌');
+    rm.title = tr('删除此车牌');
+    rm.setAttribute('aria-label', tr('删除此车牌'));
     rm.onclick = () => item.remove();
     item.appendChild(rm);
   }
 
   const hint = document.createElement('p');
   hint.className = 'plate-hint';
-  hint.textContent = '当前车牌：——';
+  hint.textContent = tr('当前车牌：——');
   item.appendChild(hint);
 
   function updateHint() {
     if (p1.value === '港澳') {
       const v = (hmt.value || '').trim().toUpperCase();
-      hint.textContent = '当前车牌：' + (v || '——') + (v ? '（港澳）' : '');
+      hint.textContent = tr('当前车牌：') + (v || '——') + (v ? tr('（港澳）') : '');
       return;
     }
     const plate = p1.value + p2.value + ps3.value + ps4.value + ps5.value + ps6.value + ps7.value + (ps8.value || '');
     if (p1.value && p2.value) {
-      const isEv = ps8.value ? '（新能源）' : '（汽油车）';
-      hint.textContent = '当前车牌：' + plate + ' ' + isEv;
+      const isEv = ps8.value ? tr('（新能源）') : tr('（汽油车）');
+      hint.textContent = tr('当前车牌：') + plate + ' ' + isEv;
     } else {
-      hint.textContent = '当前车牌：——';
+      hint.textContent = tr('当前车牌：——');
     }
   }
 
@@ -269,19 +279,19 @@ document.getElementById('regForm').addEventListener('submit', async e => {
   const msg = document.getElementById('msg');
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
-  btn.textContent = '注册中...';
+  btn.textContent = tr('注册中...');
   msg.textContent = '';
   msg.className = 'msg';
 
   const { plates, incomplete } = getAllPlates();
   if (incomplete.length) {
-    showErr('车牌还没填完：' + incomplete[0]);
+    showErr(tr('车牌还没填完：') + incomplete[0]);
     btn.disabled = false;
     btn.textContent = '注册并生成二维码';
     return;
   }
   if (plates.length === 0) {
-    showErr('请至少填写一个完整车牌号');
+    showErr(tr('请至少填写一个完整车牌号'));
     btn.disabled = false;
     btn.textContent = '注册并生成二维码';
     return;
@@ -295,7 +305,7 @@ document.getElementById('regForm').addEventListener('submit', async e => {
   ];
   const invalid = plates.find(p => !PLATE_RES.some(re => re.test(p)));
   if (invalid) {
-    showErr('车牌格式错误：' + invalid);
+    showErr(tr('车牌格式错误：') + invalid);
     btn.disabled = false;
     btn.textContent = '注册并生成二维码';
     return;
@@ -327,7 +337,7 @@ document.getElementById('regForm').addEventListener('submit', async e => {
         if (!err) { canvas.className = 'qr-canvas'; qrDiv.appendChild(canvas); }
       });
     } else {
-      showErr(data.detail || '注册失败');
+      showErr(data.detail || tr('注册失败'));
     }
   } catch {
     showErr('网络错误，请稍后重试');
@@ -339,14 +349,37 @@ document.getElementById('regForm').addEventListener('submit', async e => {
 /**
  * 结果视图的提示：表单里的 #msg 在注册成功后是隐藏的，往那里写等于没写。
  */
-function showResultMsg(text) {
+function showResultMsg(text, kind) {
   const el = document.getElementById('resultMsg');
   if (!el) return;
   // 文案在 JS 里拼，所以自己过字典（i18n.js 只翻文本节点原文）
   const I = window.MoveCarI18n;
   el.textContent = text && I ? I.translateText(text, I.lang) : text;
-  el.className = text ? 'msg err' : 'msg';
+  el.className = text ? (kind === 'ok' ? 'msg ok' : 'msg err') : 'msg';
 }
+
+document.getElementById('testPushBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('testPushBtn');
+  if (!savedToken) { showResultMsg(tr('还没有 Token：先点「注册并生成二维码」')); return; }
+  btn.disabled = true;
+  btn.textContent = MoveCarI18n ? MoveCarI18n.t('发送中...') : '发送中...';
+  try {
+    const r = await postTestPush(savedToken);
+    if (r.ok) {
+      showResultMsg(r.data.message || tr('测试推送已发出'), 'ok');
+    } else if (r.status === 429) {
+      showResultMsg(r.data.detail || tr('测试推送太频繁，请稍后再试'));
+    } else {
+      const why = describeDelivery({ reasons: testPushReasons(r.data.results) });
+      showResultMsg(tr('测试推送没发出去') + (why ? '：' + why : '：' + (r.data.detail || tr('未知原因'))));
+    }
+  } catch (_) {
+    showResultMsg('网络错误，请稍后重试');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = MoveCarI18n ? MoveCarI18n.t(tr('发一条测试推送')) : tr('发一条测试推送');
+  }
+});
 
 document.getElementById('copyTokenBtn').addEventListener('click', () => {
   const btn = document.getElementById('copyTokenBtn');

@@ -32,9 +32,11 @@ const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'.split('');
 const DIGITS  = '0123456789'.split('');
 
 // 车牌状态
+// ⚠️ 「新能源（8 位）」不再是一个手勾的开关：8 位新能源车牌和 7 位普通车牌本来就靠位数区分，
+// 让用户自己勾只会勾错（实测：勾了忘记取消 → 提交 8 位被拒；不勾 → 真新能源牌输不完）。
+// 现在 8 个格子一直在，填几位算几位，getCarPlate() 拼出来的长度就是结果（7 或 8）。
 const plateData = ['', '', '', '', '', '', '', ''];
 let activeIndex = 0;
-let isEvMode = false;
 let keyboardShown = false;
 
 const TOTAL_CHARS   = 8;
@@ -106,7 +108,7 @@ function showKbTab(tab) {
 
 // ── 按键处理 ──
 function onKey(char) {
-  const maxIdx = isEvMode ? TOTAL_CHARS : REGULAR_COUNT;
+  const maxIdx = TOTAL_CHARS;
   if (activeIndex >= maxIdx) return;
   plateData[activeIndex] = char;
   updatePlateDisplay();
@@ -138,9 +140,7 @@ function updatePlateDisplay() {
   for (let i = 0; i < TOTAL_CHARS; i++) {
     const cell = document.getElementById('cell' + i);
     if (!cell) continue;
-    const visible = i < REGULAR_COUNT || (i >= REGULAR_COUNT && isEvMode);
-    cell.style.display = visible ? '' : 'none';
-
+    // 8 个格子始终可见（新能源第 8 位不填就当它是普通 7 位车牌）
     if (i === 0 || i === 1) {
       if (plateData[i]) {
         cell.textContent = plateData[i];
@@ -151,6 +151,11 @@ function updatePlateDisplay() {
         cell.classList.add('empty');
         cell.classList.remove('filled');
       }
+    } else if (i === REGULAR_COUNT) {
+      // 第 8 格留空时给个「新」占位，提示这里只给新能源牌填
+      cell.textContent = plateData[i] || '新';
+      cell.classList.toggle('empty', !plateData[i]);
+      cell.classList.toggle('filled', Boolean(plateData[i]));
     } else {
       cell.textContent = plateData[i] || '';
       if (plateData[i]) {
@@ -166,12 +171,10 @@ function updatePlateDisplay() {
 
 // ── 更新活跃格子 ──
 function updateActiveCell() {
-  const maxIdx = isEvMode ? TOTAL_CHARS : REGULAR_COUNT;
+  const maxIdx = TOTAL_CHARS;
   for (let i = 0; i < TOTAL_CHARS; i++) {
     const cell = document.getElementById('cell' + i);
     if (!cell) continue;
-    const visible = i < REGULAR_COUNT || (i >= REGULAR_COUNT && isEvMode);
-    if (!visible) { cell.classList.remove('active'); continue; }
     if (i === activeIndex && i < maxIdx) {
       cell.classList.add('active');
     } else {
@@ -185,8 +188,7 @@ document.querySelectorAll('.plate-char-cell').forEach(cell => {
   cell.addEventListener('click', e => {
     e.stopPropagation();
     const idx = parseInt(cell.dataset.index);
-    const maxIdx = isEvMode ? TOTAL_CHARS : REGULAR_COUNT;
-    if (idx >= maxIdx) return;
+    if (idx >= TOTAL_CHARS) return;
     activeIndex = idx;
     updateActiveCell();
     showKeyboard();
@@ -265,33 +267,17 @@ document.getElementById('kbConfirm').addEventListener('click', () => {
   hideKeyboard();
 });
 
-// ── 新能源切换 ──
-document.getElementById('evToggle').addEventListener('change', e => {
-  isEvMode = e.target.checked;
-  const evCell = document.getElementById('cell7');
-  if (isEvMode) {
-    evCell.style.display = '';
-  } else {
-    evCell.style.display = 'none';
-    plateData[7] = '';
-    if (activeIndex >= 7) activeIndex = 6;
-  }
-  updatePlateDisplay();
-  updateActiveCell();
-});
-
 // ── 车牌提示更新 ──
 function updatePlateHint() {
-  const maxIdx = isEvMode ? TOTAL_CHARS : REGULAR_COUNT;
-  const filled = plateData.slice(0, maxIdx).filter(v => v).length;
-  const total = maxIdx;
+  const filled = plateData.filter(v => v).length;
   const hint = document.getElementById('plateHint');
   const plate = getCarPlate();
   if (filled === 0) {
     hint.textContent = tx('请点击格子输入车牌号');
     hint.className = 'hint';
-  } else if (filled < total) {
-    hint.textContent = tpl('已填写 {n} 位', { n: filled + '/' + total });
+  } else if (filled < REGULAR_COUNT) {
+    // 7 位才够一个普通车牌；8 位是新能源（第 8 位不填就当 7 位）
+    hint.textContent = tpl('已填写 {n} 位', { n: filled + '/' + REGULAR_COUNT });
     hint.className = 'hint is-accent';
   } else {
     hint.textContent = tx('车牌：') + plate;
@@ -301,8 +287,8 @@ function updatePlateHint() {
 
 // ── 获取车牌号 ──
 function getCarPlate() {
-  const maxIdx = isEvMode ? TOTAL_CHARS : REGULAR_COUNT;
-  return plateData.slice(0, maxIdx).join('');
+  // 8 格全算：7 位 = 普通车牌，8 位 = 新能源，位数自己说明问题
+  return plateData.slice(0, TOTAL_CHARS).join('');
 }
 
 // ── 初始化 ──

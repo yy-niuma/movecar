@@ -131,3 +131,24 @@ export async function checkRegisterAllowed(store, cfg, { ip, nowMs }) {
 export async function recordRegisterAttempt(store, cfg, { ip, nowMs }) {
   await store.incrBucketCount('reg', ip, hourKey(nowMs, cfg.timezoneOffsetHours));
 }
+
+/**
+ * 「发一条测试推送」的 IP 每小时上限（车主自检渠道）。
+ * 这是会外呼的写接口 —— 不限的话就能拿它当免费的推送喇叭刷。
+ */
+export async function checkTestPushAllowed(store, cfg, { ip, nowMs }) {
+  const count = await store.getBucketCount('test', ip, hourKey(nowMs, cfg.timezoneOffsetHours));
+  if (count >= cfg.maxTestPushPerHourPerIp) {
+    return {
+      allowed: false,
+      reason: 'test_push_hourly_quota',
+      detail: `本小时测试推送次数已达上限（${cfg.maxTestPushPerHourPerIp} 次），请稍后再试`,
+      retryAfterSec: 600,
+    };
+  }
+  return { allowed: true };
+}
+
+export async function recordTestPushAttempt(store, cfg, { ip, nowMs }) {
+  await store.incrBucketCount('test', ip, hourKey(nowMs, cfg.timezoneOffsetHours));
+}

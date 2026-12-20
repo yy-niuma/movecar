@@ -91,7 +91,7 @@ describe('注册页', () => {
     // 原来：没有 .catch，也没处理「没有 navigator.clipboard」⇒ 点了毫无反应。
     // 而且 #msg 在注册成功后是隐藏的，所以结果视图里单独给了一个提示位。
     expect(register).toContain('id="resultMsg"');
-    expect(register).toContain('function showResultMsg(text)');
+    expect(register).toContain('function showResultMsg(text, kind)');
     expect(register).toMatch(/clipboard\.writeText\(savedToken\)\.then\([\s\S]*?\)\.catch\(\(\) => \{/);
     expect(register).toContain('此浏览器不支持自动复制');
   });

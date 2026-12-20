@@ -129,8 +129,6 @@
       '不填也能通知，只是要在 30 秒後才發送',
     '可不填':
       '可不填',
-    '新能源（8 位）':
-      '新能源（8 位）',
     '请点击格子输入车牌号':
       '請點格子輸入車牌號',
     '情况说明':
@@ -431,6 +429,96 @@
       '此瀏覽器不支援自動複製，請長按 Token 手動選取複製',
     '复制失败（浏览器拒绝了剪贴板权限），请长按 Token 手动选中复制':
       '複製失敗（瀏覽器拒絕了剪貼簿權限），請長按 Token 手動選取複製',
+    '车主自助管理':
+      '車主自助管理',
+    '车主管理 - 扫码挪车':
+      '車主管理 - 掃碼挪車',
+    '用注册时拿到的 Token 管理你的挪车牌 / 推送方式':
+      '用註冊時拿到的 Token 管理你的挪車牌 / 推播方式',
+    '粘贴你的 Token（注册成功时给的 16 位）':
+      '貼上你的 Token（註冊成功時給的 16 位）',
+    'Token 就是凭据，别发给别人 —— 拿到它的人可以改你的配置，也可以删掉你的数据。':
+      'Token 就是憑據，別發給別人 —— 拿到它的人可以改你的配置，也可以刪掉你的資料。',
+    '读取我的配置':
+      '讀取我的配置',
+    '留空就是不用 Bark；Bark 和 Webhook 至少要留一个。':
+      '留空就是不用 Bark；Bark 和 Webhook 至少要留一個。',
+    '车牌号（一行一个，最多 5 个）':
+      '車牌號（一行一個，最多 5 個）',
+    '支持内地蓝/绿牌、港澳入出内地（粤Z1234港 / 粤Z1234澳）、香港本地牌（AB1234）、澳门本地牌（MA1234）。':
+      '支援內地藍/綠牌、港澳入出內地（粤Z1234港 / 粤Z1234澳）、香港本地牌（AB1234）、澳門本地牌（MA1234）。',
+    '保存修改':
+      '儲存修改',
+    '保存中...':
+      '儲存中...',
+    '保存失败':
+      '儲存失敗',
+    '已保存':
+      '已儲存',
+    '删除中...':
+      '刪除中...',
+    '删除失败':
+      '刪除失敗',
+    '请先填 Token':
+      '請先填 Token',
+    '读取失败':
+      '讀取失敗',
+    '已读取你的配置':
+      '已讀取你的配置',
+    '打开二维码页':
+      '開啟二維碼頁',
+    '去打印挪车码':
+      '去列印挪車碼',
+    '确定删除？删除后二维码立即失效，且不可恢复。':
+      '確定刪除？刪除後二維碼立即失效，且不可恢復。',
+    '已删除 {n} 条通知记录，车主数据已清空':
+      '已刪除 {n} 條通知記錄，車主資料已清空',
+    '会立即删除：车主记录、Bark 索引、二维码（扫码直接失效）、通知历史，以及历史里还找得到的通知记录与确认链接。更早的通知记录会按 TTL 自然过期（最多 7 天）。':
+      '會立即刪除：車主記錄、Bark 索引、二維碼（掃碼直接失效）、通知歷史，以及歷史裡還找得到的通知記錄與確認連結。更早的通知記錄會按 TTL 自然過期（最多 7 天）。',
+    '删除后不可恢复':
+      '刪除後不可恢復',
+    '，要恢复只能重新注册。':
+      '，要恢復只能重新註冊。',
+    '我确认要删除这个 Token 的全部数据':
+      '我確認要刪除這個 Token 的全部資料',
+    '删除我的数据':
+      '刪除我的資料',
+    '删除此车牌':
+      '刪除此車牌',
+    '当前车牌：':
+      '當前車牌：',
+    '当前车牌：——':
+      '當前車牌：——',
+    '（新能源）':
+      '（新能源）',
+    '（汽油车）':
+      '（汽油車）',
+    '（港澳）':
+      '（港澳）',
+    '注册中...':
+      '註冊中...',
+    '注册失败':
+      '註冊失敗',
+    '请至少填写一个完整车牌号':
+      '請至少填寫一個完整車牌號',
+    '车牌格式错误：':
+      '車牌格式錯誤：',
+    '车牌还没填完：':
+      '車牌還沒填完：',
+    '发一条测试推送':
+      '發一條測試推送',
+    '测试推送太频繁，请稍后再试':
+      '測試推送太頻繁，請稍後再試',
+    '测试推送已发出':
+      '測試推送已發出',
+    '测试推送没发出去':
+      '測試推送沒發出去',
+    '未知原因':
+      '未知原因',
+    '测试推送已发出，去手机上看看（没收到就检查 Key 是否填对、Bark 是否允许通知）':
+      '測試推送已發出，去手機上看看（沒收到就檢查 Key 是否填對、Bark 是否允許通知）',
+    '测试推送没发出去：看看下面对应的原因':
+      '測試推送沒發出去：看看下面對應的原因',
   };
 
   const EN = {
@@ -529,7 +617,6 @@
     '获取当前位置': 'Get current location',
     '不填也能通知，只是要在 30 秒后才发送': 'Works without it — the alert is just sent 30 seconds later',
     '可不填': 'Optional',
-    '新能源（8 位）': 'New-energy (8 chars)',
     '请点击格子输入车牌号': 'Tap the boxes to type the plate',
     '情况说明': "What's going on",
     '必选': 'Required',
@@ -680,6 +767,51 @@
     '还没有 Token 可复制：先点「注册并生成二维码」': 'No token yet — sign up first',
     '此浏览器不支持自动复制，请长按 Token 手动选中复制': "This browser can't copy automatically — long-press the token and copy it manually",
     '复制失败（浏览器拒绝了剪贴板权限），请长按 Token 手动选中复制': 'Copy failed (clipboard blocked) — long-press the token and copy it manually',
+    '车主自助管理': 'Owner self-service',
+    '车主管理 - 扫码挪车': 'Manage - MoveCar',
+    '用注册时拿到的 Token 管理你的挪车牌 / 推送方式': 'Manage your move-car code with the token you got at sign-up',
+    '粘贴你的 Token（注册成功时给的 16 位）': 'Paste your token (the 16 characters from sign-up)',
+    'Token 就是凭据，别发给别人 —— 拿到它的人可以改你的配置，也可以删掉你的数据。': "The token is your credential — don't share it. Anyone who has it can change your settings or delete your data.",
+    '读取我的配置': 'Load my settings',
+    '留空就是不用 Bark；Bark 和 Webhook 至少要留一个。': 'Leave it empty for no Bark; Bark and Webhook — at least one is required.',
+    '车牌号（一行一个，最多 5 个）': 'Plates (one per line, up to 5)',
+    '支持内地蓝/绿牌、港澳入出内地（粤Z1234港 / 粤Z1234澳）、香港本地牌（AB1234）、澳门本地牌（MA1234）。': 'Supports mainland blue/green plates, HK/Macau cross-border plates, HK local (AB1234) and Macau local (MA1234).',
+    '保存修改': 'Save changes',
+    '保存中...': 'Saving...',
+    '保存失败': 'Save failed',
+    '已保存': 'Saved',
+    '删除中...': 'Deleting...',
+    '删除失败': 'Delete failed',
+    '请先填 Token': 'Enter your token first',
+    '读取失败': 'Could not load',
+    '已读取你的配置': 'Settings loaded',
+    '打开二维码页': 'Open the QR page',
+    '去打印挪车码': 'Print the code',
+    '确定删除？删除后二维码立即失效，且不可恢复。': 'Delete? The QR code stops working immediately and this cannot be undone.',
+    '已删除 {n} 条通知记录，车主数据已清空': 'Deleted {n} notifications — owner data cleared',
+    '会立即删除：车主记录、Bark 索引、二维码（扫码直接失效）、通知历史，以及历史里还找得到的通知记录与确认链接。更早的通知记录会按 TTL 自然过期（最多 7 天）。': 'Deletes right away: the owner record, the Bark index, the QR code (scanning stops working), the alert history, plus any alert records and confirm links still reachable from it. Older records expire on their TTL (up to 7 days).',
+    '删除后不可恢复': 'This cannot be undone',
+    '，要恢复只能重新注册。': ' — the only way back is to sign up again.',
+    '我确认要删除这个 Token 的全部数据': 'I confirm deleting all data for this token',
+    '删除我的数据': 'Delete my data',
+    '删除此车牌': 'Remove this plate',
+    '当前车牌：': 'Current plate: ',
+    '当前车牌：——': 'Current plate: —',
+    '（新能源）': '(new energy)',
+    '（汽油车）': '(petrol)',
+    '（港澳）': '(HK/Macau)',
+    '注册中...': 'Signing up...',
+    '注册失败': 'Sign-up failed',
+    '请至少填写一个完整车牌号': 'Enter at least one complete plate',
+    '车牌格式错误：': 'Invalid plate: ',
+    '车牌还没填完：': 'Plate is incomplete: ',
+    '发一条测试推送': 'Send a test push',
+    '测试推送太频繁，请稍后再试': 'Too many test pushes — please try again later',
+    '测试推送已发出': 'Test push sent',
+    '测试推送没发出去': "The test push didn't go out",
+    '未知原因': 'unknown reason',
+    '测试推送已发出，去手机上看看（没收到就检查 Key 是否填对、Bark 是否允许通知）': 'Test push sent — check your phone (if nothing arrives, check the key and whether Bark is allowed to notify)',
+    '测试推送没发出去：看看下面对应的原因': "The test push didn't go out — see the reason below",
   };
 
   const DICT = {

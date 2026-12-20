@@ -72,6 +72,37 @@ function showOk(text) {
 }
 
 /**
+ * 「发一条测试推送」：注册成功页 / 管理页共用。
+ * 为什么要有：Bark Key 的格式校验挡得住乱写，挡不住「格式对、其实填错 / 换了手机没更新」——
+ * 那种错要等到真被挡车时才发现收不到。点一下当场知道通不通。
+ */
+function testPushReasons(results) {
+  const reasons = [];
+  for (const r of results || []) {
+    if (r && r.ok) continue;
+    const err = String((r && r.error) || '');
+    if (err === 'timeout' || err === 'no_channel') {
+      reasons.push(err);
+      continue;
+    }
+    const m = /^HTTP (\d{3})$/.exec(err);
+    reasons.push(m ? 'http_' + m[1] : 'failed');
+  }
+  return reasons;
+}
+
+async function postTestPush(token) {
+  // 同源部署用相对路径（common.js 被多页加载，各页的 API_BASE 都是空串，不互相耦合）
+  const resp = await fetch('/api/owner/' + encodeURIComponent(token) + '/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const data = await resp.json().catch(() => ({}));
+  return { ok: resp.ok && data.ok === true, status: resp.status, data };
+}
+
+/**
  * 把服务端给的原因码翻成普通话（扫码的人看得懂的那种）。
  * 服务端只回原因码（timeout / no_channel / http_500 / failed），不暴露渠道类型。
  * 这些句子是 JS 拼的，所以要自己过一遍 i18n（common.js 不依赖 app.js 里的 tx，
